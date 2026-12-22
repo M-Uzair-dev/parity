@@ -53,6 +53,14 @@ The API holds the background worker, which has to keep running, so it needs a no
 
 After changing the calculator, copy `apps/api/src/pricing` over `apps/web/src/pricing`. A test fails when the two differ.
 
+## Read more
+
+- [What Parity is](docs/what-parity-is.md): the problem, and one bill from start to finish
+- [Architecture and decisions](docs/architecture.md): how it works and why it was built this way
+- [Left out on purpose](docs/left-out.md): what it doesn't do, and the known gaps
+- [Design language](docs/design-language.md): glass, colour, type, motion and words
+- [Accuracy](docs/accuracy.md): how well the AI reads contracts and replies
+
 ## Tests
 
 | Command | What it checks |
