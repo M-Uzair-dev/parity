@@ -1,0 +1,13 @@
+{
+  "name": "parity",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "test": "vitest run",
+    "e2e": "pnpm --filter web e2e",
+    "typecheck": "pnpm -r --parallel typecheck"
+  },
+  "devDependencies": { "vitest": "^5.1.2", "typescript": "^5.9.0" }
+}

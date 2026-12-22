@@ -15,9 +15,9 @@
 - Product name: `Parity`.
 - Glass has **no tint, no fill, no opacity and no blur**. `blur(`, `backdrop-blur` and translucent white fills are banned on glass. Only refraction, dispersion, reflected light, a rim and a cast shadow are allowed.
 - Never stack glass on glass. Never let running text pass behind a glass label.
-- Colours: ink `#17122B`, mist `#F1F5F8`, paper `#FFFFFF`, vermilion `#F04E23`, violet `#C4BBFA`, sky `#7FD0FB`, amber `#FFC94A`. Vermilion means "overcharged" and nothing else. Amber means "needs review".
+- Colours: ink `#17122B`, mist `#F1F5F8`, paper `#FFFFFF`, red `#D92D3A`, green `#1B7F50`, violet `#C4BBFA`, sky `#7FD0FB`, amber `#FFC94A`. Red means "overcharged" and nothing else. Amber means "needs review".
 - Type: Host Grotesk for everything; Martian Mono only on the printed bill and contract. Both through `next/font/google`.
-- Sentence case everywhere. No eyebrow labels, no all-caps, no arrows appended to buttons, no single highlighted word in a headline.
+- Sentence case everywhere. No eyebrow labels, no all-caps, no single highlighted word in a headline.
 - No invented customers, logos, ratings, savings or accuracy figures. Sample data is labelled as sample data.
 - Parity never sends email. Copy must say the user sends it.
 - AI reads and writes; code does the maths. Copy must never imply that AI calculates amounts.
@@ -33,48 +33,48 @@
 4. **Bad amounts in the sample checker**, such as an empty field, `abc`, `-5` or `1,234.50`: show a field message or accept it, never `NaN`. (Tasks 2 and 9)
 5. **Browser zoom, resize and late fonts:** glass stays aligned with its label at 200% zoom and 320 px width. (Task 4)
 
-## Design direction
+## Design direction (revised 22 December, from the owner's hero reference)
 
-**The one bold idea:** the glass does a job. The droplet is the audit. Outside it you see what was billed; inside it you see what the contract says. Everything else on the page stays quiet.
+**The one bold idea:** the glass does a job. A clear lens rests on a tilted invoice. Outside it you see what was billed; inside it you see what was agreed.
 
-**From the references:** an airy page around one central object with text on both sides (1); strong colour behind glass and an uneven grid of product scenes (2); cool pale surfaces with violet, sky and amber, large tight headings and small tick-mark charts (3).
+**Glass is used in exactly four places:** the hero lens, the hero button, the navigation bar, and the water in the closing scene (with its button). Every other surface is solid. Floating cards are pearly solid panels, not glass.
 
-**Hero layout, desktop.** Text is left-aligned; the bill is centred and runs off the bottom edge.
+**Hero:** heading on the left, tilted invoice centre right, small status cards around it joined by thin lines of light, total on the right, navigation pill fixed at the bottom centre. Broad violet, sky and peach light with crisp wave edges. The wave edges matter: they give the clear bar something to bend.
 
-```
- Parity        How it works  Sample bill  Questions     [Try a sample bill]
+**Colours added:** red `#D92D3A` replaces vermilion and means "overcharged" only; green `#1B7F50` means "matches the contract".
 
-                      +------------------------+
- Your warehouse       | Northdock Fulfilment   |
- bill, checked        | Pick and pack     3.55 |
- line by line.        | Return handling  (----------)
-                      | Pallet storage  ( 684.00    )    $74.50
- Parity compares      | Pick and pack   ( 4.10      )    overcharged on
- every charge...      | Carton, medium   (----------) o  this page
-                      | Account review   45.00 |
- [Try a sample bill]  | ...                    |         1 fee with no
-                      |                        |         contract basis
-```
+**Logo:** the two-arch mark from the reference, traced as SVG.
 
-**Type scale (px, desktop / mobile):** display 84/46, heading 56/36, title 28/24, lead 21/19, body 17/17, small 14/14. Weight 500 for display and headings with -0.035em tracking, 400 for body. Amounts use `font-variant-numeric: tabular-nums`.
+**Sample bill, used everywhere:** invoice 20931, 8 lines.
 
-**Radii follow the object:** paper 2px, product panels 20px, controls full pill. No shared card style.
+| Line | Billed | Agreed | Result |
+|---|---|---|---|
+| Pick and pack, 3 items | 3.55 | 3.30 | +0.25 |
+| Pallet storage, 42 | 756.00 | 630.00 (42 at $15.00) | +126.00 |
+| Return handling | 5.75 | 5.75 | matches |
+| Inbound receiving, 6 | 72.00 | 72.00 | matches |
+| Pick and pack, 3 items | 3.55 | 3.30 | +0.25 |
+| Pick and pack, 2 items | 2.90 | 2.90 | matches |
+| Pick and pack, 2 items, same order | 2.90 | 0.00 | +2.90, duplicate |
+| Account review fee | 45.00 | none | needs review |
 
-**Motion:** one page-load moment (the droplet falls from the logo and lands on the bill, 1.4s) and one scroll-linked sequence (Task 8). Everything else moves only in answer to the user.
+Overcharged: `$129.40` on 4 lines. Needs review: 1.
+
+**Type scale (px, desktop / mobile):** display 80/46, heading 56/36, title 26/22, lead 21/18, body 17/16, small 14/14. Weight 600 display, 500 headings, tracking -0.035em.
+
+**Motion:** one page-load sequence in the hero, and the How it works panel changing with scroll. Everything else answers the user.
 
 ## File structure
 
 ```
 apps/web/src/
   app/layout.tsx, page.tsx, globals.css     fonts, tokens, page order
-  app/lab/page.tsx                          glass test bench, 404 in production
-  glass/optics.ts                           pure optics, shared by both renderers
-  glass/shader.ts                           GLSL source
-  glass/renderer.ts                         WebGL2 renderer, no React
-  glass/displacement-map.ts                 SVG filter map
-  glass/GlassScene.tsx, GlassBody.tsx       section canvas and its glass shapes
-  glass/DomGlass.tsx                        glass over live page content
-  sections/<Name>/                          one folder per section, with its backdrop painter
+  app/lab/page.tsx                          glass test bench
+  glass/optics.ts, shader.ts, renderer.ts   optical model, GLSL, WebGL2 renderer
+  glass/displacement-map.ts                 SVG filter map for live page content
+  glass/GlassScene.tsx, DomGlass.tsx        React bindings
+  glass/water.ts                            closing scene ripples
+  sections/*.tsx                            one file per section
   content/sample-bill.ts                    the one source of sample data
 packages/pricing/src/money.ts, rules.ts, audit.ts
 ```
@@ -97,7 +97,7 @@ packages/pricing/src/money.ts, rules.ts, audit.ts
 ```ts
 test('page has the brand basics', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('Parity: warehouse bills checked line by line');
+  await expect(page).toHaveTitle('Parity: your bills, checked against what you agreed');
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(241, 245, 248)');
   await expect(page.locator('body')).toHaveCSS('color', 'rgb(23, 18, 43)');
@@ -151,14 +151,14 @@ test('a fee with no rule is for review, not an overcharge', () => {
 });
 test('sample bill totals', () => {
   const r = auditLines(SAMPLE_LINES, SAMPLE_RULES);
-  expect(formatMoney(r.overcharged)).toBe('$74.50'); expect(r.needsReview).toBe(1);
+  expect(formatMoney(r.overcharged)).toBe('$129.40'); expect(r.needsReview).toBe(1);
 });
 ```
 
 Also assert: a repeated `orderId` and `charge` gives one `duplicate` with `expectedAmount: 0`; `actualQuantity: null` gives `cannot_check` with `difference: null`; an undercharge has a negative `difference` and does not reduce `overcharged`.
 
 - [ ] **Step 2:** Run `pnpm test`. Expected: FAIL, modules not found.
-- [ ] **Step 3:** Implement. Parse from the text's digits, never `parseFloat`. If quantity and price are both wrong, the reason is `wrong_quantity` and the calculation text shows both. Use the 15 lines in the prototype's `LINES` as sample data, with storage billed for 42 pallets against an actual 38 at $18.00, returns at $5.00 and cartons at their billed prices. Give each order-based line its own `orderId`.
+- [ ] **Step 3:** Implement. Parse from the text's digits, never `parseFloat`. If quantity and price are both wrong, the reason is `wrong_quantity` and the calculation text shows both. Use the 8 sample lines in the Design direction section.
 - [ ] **Step 4:** Run `pnpm test`. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: add exact pricing package and sample bill`.
 
@@ -239,125 +239,68 @@ The canvas is positioned inside its section, so it scrolls with the page and nev
 
 ### Task 5: Hero
 
-**Files:**
-- Create: `apps/web/src/sections/Hero/{Hero.tsx,paint-bill.ts,useDroplet.ts}`
-- Test: `apps/web/e2e/hero.spec.ts`
+**Files:** `sections/Hero.tsx`, `sections/hero-paint.ts`, `components/Logo.tsx`; test `e2e/hero.spec.ts`
 
-**Interfaces:**
-- Consumes: `GlassScene`, `useGlassScene`, `SAMPLE_LINES`, `SAMPLE_RULES`, `auditLines`.
-- Produces: `paintBill(ctx, box, lines, findings, revealed)`, reused in Task 8.
+**Copy:** heading "Your bills, checked against what you agreed." Lead "Upload your warehouse contract and your bill. Parity finds the charges that don't belong." Button "Check a sample bill" to `#evidence`. Small "Two files to start: your contract and your bill." Right "Find the money your warehouse owes you."
 
-**Copy:** heading "Your warehouse bill, checked line by line." Lead "Parity compares every charge with your contract, shows the clause behind each overcharge and writes the dispute email." Button "Try a sample bill", linking to `#sample`. Readout "$74.50" / "overcharged on this page", then "1 fee with no contract basis". Caption "Sample bill".
-
-- [ ] **Step 1: Write the failing tests:** the button scrolls to `#sample`; the readout starts at "$0.00" and reaches "$74.50" once the droplet has passed every line; the droplet handle is a focusable `role="slider"` labelled "Move the lens over the bill", Up and Down move it one line, and `aria-valuetext` reads, for example, "Pallet storage, billed $756.00, should be $684.00"; with reduced motion the droplet starts at rest on the storage line and the readout shows "$74.50" at once; a vertical touch swipe starting on the bill scrolls the page; with WebGL disabled the heading, bill and button are visible.
-- [ ] **Step 2:** Run `pnpm e2e hero`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-  - Draw the heading and readout into the backdrop as well as the DOM, so the droplet refracts them. Keep the DOM text for search and screen readers, and make it transparent only when `ready` is true.
-  - Revealed amounts are vermilion. For the unlisted fee, the revealed text is "No basis" in ink on an amber bar.
-  - Droplet spring: `v = (v + (target - x) * 0.09) * 0.76` at 60 Hz, using a fixed timestep so it feels the same at 120 Hz. Stretch along travel up to 16%.
-  - On a mouse, it follows the pointer while over the bill and rests on the storage line otherwise. On touch, it glides down the lines once, then moves to wherever the user taps.
-  - Layout below 768px: heading, button, then a full-width bill with a 110px droplet.
-- [ ] **Step 4:** Run again, then capture 1440x900, 820x1180 and 390x844 screenshots and compare them with the prototype and `reference1.png`. Expected: tests pass; the bill is legible through the droplet's centre; nothing overlaps.
-- [ ] **Step 5:** Commit `feat: add hero with audit droplet`.
+- [ ] **Failing tests:** the button reaches `#evidence`; the total reads `$129.40` on "4 of 8 lines"; the lens is a `role="slider"` named "Move the lens over the bill", Up and Down move one row, and the storage row reads "Pallet storage, 42. Billed $756.00, agreed $630.00"; the finding card follows the lens (row 2 `+$126.00`, row 3 "Matches the contract"); with reduced motion the final state shows at once; with WebGL off the heading, button and a real bill table are visible; a touch swipe over the bill scrolls the page.
+- [ ] Implement, pass, compare with the reference at 1440, 820 and 390px, commit `feat: add hero with audit lens`.
 
 ### Task 6: Navigation
 
-**Files:**
-- Create: `apps/web/src/sections/Nav/Nav.tsx`, `apps/web/src/components/Logo.tsx`
-- Test: `apps/web/e2e/nav.spec.ts`
+**Files:** `sections/Nav.tsx`; test `e2e/nav.spec.ts`
 
-**Interfaces:** Consumes `DomGlass`. Produces `<Logo />`: two equal horizontal bars meeting inside a droplet outline, an equals sign for parity, as inline SVG using `currentColor`.
+Fixed glass pill, bottom centre: "How it works" `#how`, "Evidence" `#evidence`, "Accuracy" `#accuracy`, each with an icon. Text dissolves around the bar (a feathered elliptical mask on `[data-dissolve]` elements), while colour and panel edges keep passing behind it and visibly bend.
 
-Links: "How it works" `#how`, "Sample bill" `#sample`, "Questions" `#questions`. Button: "Try a sample bill". No "Sign in" until the app exists.
-
-- [ ] **Step 1: Write the failing tests:** at 20 scroll positions down the page, no text element outside the nav has effective opacity above 0.05 within the label area; every link reaches its section with the heading visible below the bar; below 768px the links open from a "Menu" button, Escape closes it and focus returns to the button; labels have at least 4.5:1 contrast in WebKit and Firefox.
-- [ ] **Step 2:** Run `pnpm e2e nav`. Expected: FAIL.
-- [ ] **Step 3:** Implement a fixed 64px glass pill, 16px from the top. The page dissolves before reaching it: apply a `mask-image` gradient to the scrolling content, clear at 88px and solid at 132px from the top of the viewport. The mask belongs to the page, never to the glass.
-- [ ] **Step 4:** Run again. Expected: PASS in all projects.
-- [ ] **Step 5:** Commit `feat: add glass navigation`.
+- [ ] **Failing tests:** in Chromium, a striped page behind the bar differs from the same page without the bar by more than 15% within 14px of its edge; the middle stays unblurred and untinted; links reach their headings; at 20 scroll positions every text element overlapping a label has a dissolving ancestor.
+- [ ] Implement, pass, commit `feat: add glass navigation`.
 
 ### Task 7: Four ways a bill goes wrong
 
-**Files:** Create `apps/web/src/sections/Errors/{Errors.tsx,paint-errors.ts}`; test `apps/web/e2e/errors.spec.ts`
+**Files:** `sections/Mistakes.tsx`; test `e2e/mistakes.spec.ts`
 
-**Copy:** heading "Small mistakes, repeated thousands of times."
+**Copy:** "Small mistakes, repeated thousands of times." Scenes: "An old price" (storage billed at $18.00 a pallet, the contract says $15.00), "A wrong quantity" (12 cartons billed, the order needed 9), "The same charge twice" (one order billed for packing on two lines), "A fee nobody agreed to" (a $45.00 account review fee appears nowhere in the contract). Uneven grid, each scene a drawing of its own mistake. No glass.
 
-| Scene | Title | Text |
-|---|---|---|
-| Wide, violet | An old price | Returns were billed at $5.75. The contract says $5.00. |
-| Tall, sky | A wrong quantity | 42 pallets were billed. The warehouse held 38. |
-| Square, amber | A fee nobody agreed to | A $45.00 account review fee appears nowhere in the contract. |
-| Wide, mist | The same charge twice | Order 10482 was billed for packing on two different lines. |
-
-An uneven two-row grid (7+5, then 5+7 columns) sharing one `GlassScene`. Each scene is a drawing of its own mistake, not an icon: a price tag bent through a bead; 42 pallet blocks with 4 outlined in vermilion; a contract page with a gap where the fee should be; two identical lines joined by one merging droplet.
-
-- [ ] **Step 1: Write the failing tests:** four `h3` headings in the order above; exactly 42 pallet marks of which 4 are flagged; one canvas in the section; single column with no horizontal scroll at 320px.
-- [ ] **Step 2:** Run `pnpm e2e errors`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Hovering or focusing a scene moves its bead to the mistake; there are no entrance animations.
-- [ ] **Step 4:** Run again and review screenshots. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: add billing mistakes section`.
+- [ ] **Failing tests:** four `h3` in order; 12 cartons of which 3 flagged; no horizontal scroll at 320px.
+- [ ] Implement, pass, commit `feat: add billing mistakes section`.
 
 ### Task 8: How it works
 
-**Files:** Create `apps/web/src/sections/Evidence/{Evidence.tsx,paint-evidence.ts}`; test `apps/web/e2e/evidence.spec.ts`
+**Files:** `sections/HowItWorks.tsx`; test `e2e/how.spec.ts`
 
-**Interfaces:** Consumes `paintBill`, `GlassScene`, `priceFor`, `formatMoney`.
+`id="how"`, heading "From contract to credit in four steps." An `ol` of steps on the left; a sticky panel on the right shows the matching screen. Steps: "Upload the contract", "Approve the rules", "Check the bill", "Send the dispute".
 
-**Copy:** `id="how"`, heading "Every overcharge comes with its proof." One worked example runs through four numbered steps:
-1. **Read the contract.** "Pick and pack is $2.50 for the first item and $0.40 for each additional item." Page 4.
-2. **Confirm the rule.** First item $2.50. Each additional item $0.40. You approve it once.
-3. **Recalculate the line.** 3 items: $2.50 + 2 x $0.40 = $3.30. This is done by code, not AI.
-4. **Show the difference.** Billed $3.55, expected $3.30, overcharged $0.25.
+- [ ] **Failing tests:** four list items always in the DOM; scrolling to each makes it `aria-current="step"` and shows its panel; below 900px each step shows its own panel inline.
+- [ ] Implement, pass, commit `feat: add how it works`.
 
-- [ ] **Step 1: Write the failing tests:** the four steps are an `ol` in the DOM at all times; $3.30 and $0.25 are produced by `priceFor` and not typed as text; scrolling to 0%, 33%, 66% and 100% makes steps 1 to 4 `aria-current="step"`; with reduced motion or below 768px nothing is pinned and all steps are visible.
-- [ ] **Step 2:** Run `pnpm e2e evidence`. Expected: FAIL.
-- [ ] **Step 3:** Implement with `useGSAP` and one ScrollTrigger (`pin`, `scrub: 0.6`, 300% length). One droplet travels from the clause to the rule, the bill line and the result, and splits into two beads at step 4 for billed and expected. Load the `gsap-react` and `gsap-scrolltrigger` skills first.
-- [ ] **Step 4:** Run again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: add evidence walkthrough`.
+### Task 9: Evidence, with the live sample checker
 
-### Task 9: Sample bill checker
+**Files:** `sections/Evidence.tsx`; test `e2e/evidence.spec.ts`
 
-**Files:** Create `apps/web/src/sections/Sample/{Sample.tsx,BillTable.tsx}`; test `apps/web/e2e/sample.spec.ts`
+`id="evidence"`, heading "Change a number. See the proof." Lead "This sample bill is checked in your browser as you type." An editable bill beside the proof for the selected line: clause, page, rule, calculation, result.
 
-**Interfaces:** Consumes `auditLines`, `parseMoney`, `formatMoney`, `SAMPLE_LINES`, `SAMPLE_RULES`.
-
-**Copy:** `id="sample"`, heading "Change a number and see what Parity finds." Lead "This is a sample bill. The check runs in your browser." Buttons "Check the bill" and "Reset". Results "Overcharged", "Needs review", and "This bill matches the contract." when nothing is found.
-
-- [ ] **Step 1: Write the failing tests:** "Check the bill" shows `$74.50`; changing the first line from `3.55` to `3.30` gives `$74.25`; entering `abc`, `-5` or nothing shows "Enter an amount such as 3.30" on that field, keeps the last valid total and never prints `NaN`; `1,234.50` is accepted; opening a finding shows its clause, page and calculation; results are announced through `aria-live="polite"`; the table is usable at 320px.
-- [ ] **Step 2:** Run `pnpm e2e sample`. Expected: FAIL.
-- [ ] **Step 3:** Implement. The table sits on solid paper because it must be read and edited; glass is used only for its buttons. Results use the tick-mark bar from `reference3.png`, one tick per bill line, vermilion for overcharged and amber for review.
-- [ ] **Step 4:** Run again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: add interactive sample checker`.
+- [ ] **Failing tests:** starts at `$129.40`; storage changed to `630.00` gives `$3.40`; `abc`, `-5` and empty show "Enter an amount such as 3.30", keep the last valid total and never print `NaN`; `1,234.50` is accepted; selecting a line shows its clause and calculation; the total is `aria-live="polite"`; "Reset" restores everything; usable at 320px.
+- [ ] Implement, pass, commit `feat: add live evidence checker`.
 
 ### Task 10: Dispute email
 
-**Files:** Create `apps/web/src/sections/Dispute/{Dispute.tsx,drafts.ts}`; test `apps/web/e2e/dispute.spec.ts`
+**Files:** `sections/Dispute.tsx`, `content/drafts.ts`; test `e2e/dispute.spec.ts`
 
-**Copy:** heading "The email is written. You decide when it goes." Lead "Ask for changes, edit it yourself, then send it from your own inbox." Chips "Simpler", "Shorter", "Firmer", "Friendlier". Attachments "Evidence CSV", "Original bill", "Contract, page 4". Button "Copy email", which becomes "Copied". Caption "Prepared example".
+Heading "The email is written. You decide when it goes." Lead "Ask for a change, edit it yourself, then send it from your own inbox." Chips "Simpler", "Shorter", "Firmer", "Friendlier". Button "Copy email". Caption "Prepared example".
 
-- [ ] **Step 1: Write the failing tests:** each chip shows its own prepared draft; all five drafts contain "$74.50" and no other total; the email is editable, and choosing a chip after editing offers "Undo"; "Copy email" puts the visible text on the clipboard (Chromium), and if the clipboard is refused the text is selected and the message is "Press Ctrl+C to copy"; no text on the page says that Parity sends email.
-- [ ] **Step 2:** Run `pnpm e2e dispute`. Expected: FAIL.
-- [ ] **Step 3:** Implement with drafts written in `drafts.ts`. There is no AI call on the landing page.
-- [ ] **Step 4:** Run again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: add dispute email section`.
+- [ ] **Failing tests:** each chip shows its own draft; every draft contains `$129.40` and no other total; edits survive and "Undo" returns to them; "Copy email" copies the visible text; a refused clipboard selects the text and says "Press Ctrl+C to copy".
+- [ ] Implement, pass, commit `feat: add dispute email section`.
 
-### Task 11: Questions, closing scene and metadata
+### Task 11: Accuracy, questions, closing and metadata
 
-**Files:** Create `apps/web/src/sections/Questions/Questions.tsx`, `apps/web/src/sections/Closing/{Closing.tsx,paint-closing.ts}`, `apps/web/src/app/{opengraph-image.tsx,icon.svg,sitemap.ts,robots.ts}`; test `apps/web/e2e/closing.spec.ts`
+**Files:** `sections/{Accuracy,Questions,Closing}.tsx`, `glass/water.ts`, `app/{opengraph-image.tsx,icon.svg}`; test `e2e/closing.spec.ts`
 
-**Questions** (`id="questions"`, native `details`):
-- **Does AI calculate the amounts?** No. AI reads the contract and drafts the emails. Ordinary code does every calculation.
-- **What if a clause is unclear?** Parity asks you once, saves your answer and marks any finding that depends on it.
-- **Does Parity email my warehouse?** No. It writes the email and tells you what to attach. You send it.
-- **Which files do I need?** Your contract as a PDF with selectable text, the bill as a CSV and your order export as a CSV.
+`id="accuracy"`, heading "AI reads. Code does the maths." Two columns: what AI does (reads the contract, suggests label matches, drafts emails) and what code does (checks each quote exists in the contract, calculates every amount, checks every amount in the email). Then "When Parity isn't sure, it says so." with the three honest results: "Unclear clause", "No contract basis", "Missing data". No accuracy figures until real ones exist.
 
-**Closing:** the word "Parity" at full page width, lying under a pool of clear water whose surface ripples from the pointer. Line "Know what you should have paid." Button "Try a sample bill". Footer "Parity is a portfolio project. All companies and bills shown are fictional."
+Questions: as in the first version of this plan. Closing: "Parity" at full width under clear water that ripples from the pointer, line "Know what you should have paid.", footer "Parity is a portfolio project. All companies and bills shown are fictional."
 
-- [ ] **Step 1: Write the failing tests:** every question opens by keyboard; the closing button goes to `#sample`; every link on the page resolves; the OG image returns 200 at 1200x630; ripples stop rendering within 4 seconds of the last pointer move.
-- [ ] **Step 2:** Run `pnpm e2e closing`. Expected: FAIL.
-- [ ] **Step 3:** Implement. The water is a 256x256 height field stepped with the two-buffer wave equation (damping 0.985), whose gradient feeds the same Snell offset as the glass.
-- [ ] **Step 4:** Run again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat: add questions, closing scene and metadata`.
+- [ ] **Failing tests:** every question opens by keyboard; every on-page link resolves; OG image is 1200x630; ripples stop within 4 seconds; no percentage figure appears on the page.
+- [ ] Implement, pass, commit `feat: add accuracy, questions and closing scene`.
 
 ### Task 12: Quality pass
 
