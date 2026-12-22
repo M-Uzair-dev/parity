@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue as BullQueue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { env } from './env';
+import { onError } from './errors';
 
 export type DisputeEvent = { eventId: string } & (
   | { type: 'created' }
@@ -18,12 +19,12 @@ export type Jobs = {
 };
 export const QUEUE = 'parity';
 /** Waits for Redis to come back instead of giving up on a command. */
-export const redis = () => new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+export const redis = () => new Redis(env.REDIS_URL, { maxRetriesPerRequest: null }).on('error', onError);
 
 @Injectable()
 export class Queue implements OnApplicationShutdown {
   private connection = redis();
-  private queue = new BullQueue(QUEUE, { connection: this.connection });
+  private queue = new BullQueue(QUEUE, { connection: this.connection }).on('error', onError);
 
   /** The same id is never queued twice, so asking again after a restart is safe. */
   async add<N extends keyof Jobs>(name: N, id: string, data: Jobs[N], delay = 0) {

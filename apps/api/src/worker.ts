@@ -5,6 +5,7 @@ import { BillsService } from './bills/bills.service';
 import { ContractsService } from './contracts/contracts.service';
 import { Db } from './db';
 import { DisputesService } from './disputes/disputes.service';
+import { onError } from './errors';
 import { Queue, QUEUE, redis, type DisputeEvent, type Jobs } from './queue';
 
 /** Does the slow work. Every job may run twice without harm, because a crash makes that happen. */
@@ -19,7 +20,7 @@ export class Worker implements OnApplicationBootstrap, OnApplicationShutdown {
     // Free-tier limits are per minute, and other projects may share the key.
     // The short lock means work cut off by a crash is picked up again within about 25 seconds.
     this.worker = new BullWorker(QUEUE, job => this.run(job), { connection: this.connection, concurrency: 3, limiter: { max: 12, duration: 60_000 }, lockDuration: 15_000, stalledInterval: 10_000 });
-    this.worker.on('error', e => this.log.error(e.message));
+    this.worker.on('error', onError);
     await this.resume();
   }
   async onApplicationShutdown() { await this.worker?.close(); this.connection.disconnect(); }
