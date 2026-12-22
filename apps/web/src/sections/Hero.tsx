@@ -80,7 +80,7 @@ export function Hero() {
   return (
     <GlassScene ref={scene} paint={paint} paintPlain={paintLight} hasReveal onLayout={onLayout} aria-label="Introduction" className="overflow-hidden pb-36 lg:min-h-[max(42rem,min(100svh,60rem))] lg:pb-0" fallback={<BillTable />}>
       <div className="shell">
-        <header className="pt-8"><Logo /></header>
+        <header className="flex items-center justify-between pt-8"><Logo /><a href="/sign-in" className="rounded-sm py-2 font-medium underline decoration-ink/25 underline-offset-[6px] transition-colors hover:decoration-ink">Sign in</a></header>
         <div className="grid items-center gap-14 pt-16 lg:min-h-[calc(max(42rem,min(100svh,60rem))-13rem)] lg:grid-cols-[6fr_7fr] lg:gap-12 lg:pt-0">
           <div data-dissolve>
             <h1 className="text-display">Your bills, <br className="max-lg:hidden" />checked against <br className="max-lg:hidden" />what you agreed.</h1>

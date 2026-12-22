@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import { ArrowDown } from '@/components/icons';
+import { ArrowRight } from '@/components/icons';
 import { GlassScene, type Painter, type Scene, type SceneHandle } from '@/glass/GlassScene';
 import { PRESETS } from '@/glass/optics';
 import { spring } from '@/glass/spring';
@@ -97,7 +97,7 @@ export function Closing() {
       <div className="shell">
         <div data-dissolve className="flex flex-wrap items-end justify-between gap-8">
           <h2 className="text-heading max-w-[9em]">Know what you should have paid.</h2>
-          <a data-glass-control href="#evidence" className="inline-flex h-15 items-center gap-3 rounded-full px-8 font-medium">Check a sample bill <ArrowDown className="size-4.5 rotate-180" /></a>
+          <a data-glass-control href="/sign-up" className="inline-flex h-15 items-center gap-3 rounded-full px-8 font-medium">Try Parity <ArrowRight className="size-4.5" /></a>
         </div>
         <div data-anchor="word" data-dissolve aria-hidden className="mt-16 aspect-[2.72] w-full lg:mt-20"><span className="hidden text-[31vw] leading-none font-semibold tracking-tight group-data-[scene=none]/scene:block">Parity</span></div>
       </div>

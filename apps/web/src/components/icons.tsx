@@ -17,6 +17,18 @@ export const Undo = line(<path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H8M4 9l4.500
 export const Clip = line(<path d="m20 11.500-8.300 8.300a5 5 0 0 1-7.100-7.100l8.700-8.700a3.300 3.300 0 0 1 4.700 4.700l-8.600 8.600a1.700 1.700 0 0 1-2.400-2.400l7.800-7.800" />);
 export const Plus = line(<path d="M12 5v14M5 12h14" />);
 
+export const ArrowRight = line(<path d="M4 12h16m-7-7 7 7-7 7" />);
+export const ArrowLeft = line(<path d="M20 12H4m7-7-7 7 7 7" />);
+export const Upload = line(<path d="M12 16V4m-5 5 5-5 5 5M4 16v2.500a1.500 1.500 0 0 0 1.500 1.500h13a1.500 1.500 0 0 0 1.500-1.500V16" />);
+export const Download = line(<path d="M12 4v12m-5-5 5 5 5-5M4 16v2.500a1.500 1.500 0 0 0 1.500 1.500h13a1.500 1.500 0 0 0 1.500-1.500V16" />);
+export const Close = line(<path d="m6 6 12 12M18 6 6 18" />);
+export const Pencil = line(<path d="m4 20 .9-4L16.500 4.400a1.500 1.500 0 0 1 2.100 0l1 1a1.500 1.500 0 0 1 0 2.100L8 19.100zM14 7l3 3" />);
+export const Trash = line(<path d="M4 7h16M9 7V4.500h6V7m-8.500 0 .8 12.500h9.400L17.500 7M10 11v5m4-5v5" />);
+export const Mail = line(<><rect x="3" y="5" width="18" height="14" rx="2.500" /><path d="m4 7.500 8 6 8-6" /></>);
+export const Refresh = line(<path d="M20 11a8 8 0 0 0-14.300-4L4 8.500M4 4v4.500h4.500M4 13a8 8 0 0 0 14.300 4l1.700-1.500M20 20v-4.500h-4.500" />);
+export const Home = line(<path d="m4 11 8-7 8 7v8a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1z" />);
+export const Receipt = line(<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />);
+
 export function CheckCircle(props: Props) {
   return <svg viewBox="0 0 24 24" aria-hidden {...props}><circle cx="12" cy="12" r="11" fill="currentColor" /><path d="m7.300 12.300 3.100 3.100 6.300-6.600" fill="none" stroke="#fff" strokeWidth="2.300" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
