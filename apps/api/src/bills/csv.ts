@@ -7,7 +7,9 @@ const MAX_ROWS = 20_000;
 
 function rows(data: Buffer, what: string): Record<string, string>[] {
   let out: Record<string, string>[];
-  try { out = parse(data, { columns: (h: string[]) => h.map(x => x.trim()), bom: true, skip_empty_lines: true, trim: true, relax_quotes: true, delimiter: [',', ';', '\t'] }); }
+  const first = data.subarray(0, 64_000).toString('utf8').split(/\r?\n/).find(l => l.trim()) ?? '';
+  const delimiter = [',', ';', '\t'].reduce((a, b) => (first.split(b).length > first.split(a).length ? b : a));
+  try { out = parse(data, { columns: (h: string[]) => h.map(x => x.trim()), bom: true, skip_empty_lines: true, trim: true, relax_quotes: true, delimiter }); }
   catch (e) { throw new BadFile(`The ${what} is not a readable CSV file. ${e instanceof Error ? e.message : ''}`.trim()); }
   if (!out.length) throw new BadFile(`The ${what} has no rows`);
   if (out.length > MAX_ROWS) throw new BadFile(`The ${what} has more than ${MAX_ROWS.toLocaleString('en-US')} rows`);

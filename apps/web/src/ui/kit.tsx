@@ -11,7 +11,7 @@ export function Heading({ title, lead, back, children }: { title: ReactNode; lea
       <div className="min-w-0">
         {back && <Link href={back.href} className="link mb-3 inline-block text-[15px]">{back.label}</Link>}
         <h1 className="text-[clamp(2rem,3.2vw,2.875rem)] leading-[1.08] font-medium tracking-[-0.035em]">{title}</h1>
-        {lead && <p className="mt-2.5 max-w-[44em] text-[#3f395c]">{lead}</p>}
+        {lead && <div className="mt-2.5 max-w-[44em] text-pretty text-[#3f395c]">{lead}</div>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
     </div>

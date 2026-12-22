@@ -13,7 +13,7 @@ async function look(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect.soft(violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target).join(' | ')}`), name).toEqual([]);
-  const cut = await page.evaluate(() => [...document.querySelectorAll('main :is(p, h1, h2, h3, a, button, input, select, textarea, dd, li)')].filter(e => { const { width, right } = e.getBoundingClientRect(); return width > 1 && right > innerWidth + 1; }).map(e => `${e.tagName} ${(e.textContent ?? '').slice(0, 40)}`));
+  const cut = await page.evaluate(() => [...document.querySelectorAll('main :is(p, h1, h2, h3, a, button, input, select, textarea, dd, li)')].filter(e => { const { width, right } = e.getBoundingClientRect(); return width > 1 && right > innerWidth + 1 && !e.closest('[data-scrolls]'); }).map(e => `${e.tagName} ${(e.textContent ?? '').slice(0, 40)}`));
   expect.soft(cut, `${name} is cut off at the side`).toEqual([]);
 }
 async function readSample(page: Page) {

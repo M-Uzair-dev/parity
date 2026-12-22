@@ -28,6 +28,9 @@ describe('what the AI reads is checked against the contract', () => {
 });
 
 describe('bill files', () => {
+  test('only the separator of the first row splits the columns', () => {
+    expect(parseBill(Buffer.from('Item,Qty,Total\nPick; pack,1,2.95'), { label: 'Item', quantity: 'Qty', total: 'Total' })[0]).toMatchObject({ label: 'Pick; pack', total: $('2.95') });
+  });
   const columns = { label: 'Item', quantity: 'Qty', total: 'Total', date: 'Date' }, bill = (...rows: string[]) => Buffer.from(['Item,Qty,Total,Date', ...rows].join('\n'));
   test('credits, thousands and total rows are understood', () => expect(parseBill(bill('Storage,42,"$1,756.00",3/31/2026', 'Credit note,,-20.00,', 'Total,,1736.00,'), columns)).toMatchObject([{ quantity: 42, total: $('1756'), serviceDate: '2026-03-31' }, { total: -$('20') }]));
   test('a bad row is named, never skipped', () => expect(() => parseBill(bill('Storage,42,abc,'), columns)).toThrow(new BadFile('Row 2: "abc" is not an amount')));
