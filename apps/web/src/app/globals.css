@@ -62,6 +62,13 @@
   .field[aria-invalid='true'] { border-color: #cc2431; }
   select.field { appearance: none; padding-right: 2.4rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317122b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 0.75rem center / 1.15rem no-repeat; }
   .panel { border-radius: 28px; background: #fff; box-shadow: 0 40px 80px -56px rgb(60 60 140 / 0.5); }
+  /* A little white in the glass, so text on it stays easy to read. More where the browser cannot bend. */
+  .tint { background: rgb(255 255 255 / 0.62); transition: background-color 0.15s; }
+  .tint:is([data-bending], [data-still]) { background: rgb(255 255 255 / 0.36); }
+  a:hover > [data-glass] > .tint:nth-child(n) { background: rgb(255 255 255 / 0.6); }
+  @media (prefers-reduced-transparency: reduce) { .tint:nth-child(n) { background: rgb(255 255 255 / 0.94); } }
+  .btn-clear { border-color: transparent; background: transparent; }
+  .btn-clear:hover { background: rgb(255 255 255 / 0.35); }
   .link { text-decoration: underline; text-decoration-color: rgb(23 18 43 / 0.3); text-underline-offset: 5px; }
   .link:hover { text-decoration-color: currentColor; }
   dialog { margin: auto; }

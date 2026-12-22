@@ -7,7 +7,7 @@ import { formatMoney } from '@parity/pricing';
 import { CheckCircle, Clip, Copy, Undo } from '@/components/icons';
 import { api, useAction, useLoad, type DisputeDetail } from '@/lib/api';
 import { ago, count, day, DISPUTE, REASON } from '@/lib/words';
-import { Dialog, Field, Good, Heading, Loading, Problem, Tag, Working } from '@/ui/kit';
+import { Clear, Dialog, Field, Glass, Good, Heading, Loading, Problem, Tag, Working } from '@/ui/kit';
 
 const working = (d: DisputeDetail) => d.status === 'drafting' || d.status === 'reviewing_reply';
 const STAGES = ['Email written', 'Sent', 'Credit agreed', 'Money back'];
@@ -21,9 +21,9 @@ export function DisputeDesk() {
   return (
     <>
       <Heading back={{ href: `/app/bills/${bill.id}`, label: `Bill ${bill.number}` }} title={`Dispute with ${bill.vendor}`} lead={<span className="flex flex-wrap items-center gap-x-4 gap-y-2"><Tag tone={tone}>{label}</Tag>{data.total ? `${formatMoney(data.total)} claimed` : 'Question about a charge'}</span>}>
-        {!working(data) && status !== 'closed' && <button type="button" className="btn" onClick={() => setClosing(true)}>Close dispute</button>}
+        {!working(data) && status !== 'closed' && <Clear><button type="button" className="btn btn-clear" onClick={() => setClosing(true)}>Close dispute</button></Clear>}
       </Heading>
-      <ol className="mb-7 grid grid-cols-4 gap-2" aria-label="Progress">{STAGES.map((s, i) => <li key={s} aria-current={i === step - 1 ? 'step' : undefined} className={`text-sm sm:text-[15px] ${i < step ? 'font-medium' : 'text-soft'}`}><span aria-hidden className={`mb-2 block h-1.5 rounded-full ${i < step ? 'bg-ink' : 'bg-[#cdd5e4]'}`} />{s}</li>)}</ol>
+      <div className="mb-8"><Glass radius={26}><ol className="grid grid-cols-4 gap-2 px-5 py-4 sm:px-7" aria-label="Progress">{STAGES.map((s, i) => <li key={s} aria-current={i === step - 1 ? 'step' : undefined} className={`text-sm sm:text-[15px] ${i < step ? 'font-medium' : 'text-[#3f395c]'}`}><span aria-hidden className={`mb-2 block h-1.5 rounded-full ${i < step ? 'bg-ink' : 'bg-ink/15'}`} />{s}</li>)}</ol></Glass></div>
       <div className="grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
         <div className="grid min-w-0 gap-6">
           {data.error && <p role="status" className="rounded-2xl bg-review-wash px-5 py-3.5 text-[15px] text-[#5e3d00]">{data.error}</p>}
@@ -140,17 +140,17 @@ function Thread({ data }: { data: DisputeDetail }) {
 function Claim({ data }: { data: DisputeDetail }) {
   const change = useAction((c: { findingIds: string[]; excluded: boolean }) => api('POST', `/disputes/${data.id}/charges`, c)), can = data.status === 'draft_ready';
   return (
-    <section className="panel p-5 sm:p-7">
+    <section><Glass className="p-5 sm:p-7">
       <h2 className="text-title px-1">What you claim</h2>
-      <ul className="mt-2 divide-y divide-line">{data.groups.map(g => (
+      <ul className="mt-2 divide-y divide-ink/10">{data.groups.map(g => (
         <li key={g.number} className={`px-1 py-3.5 ${g.excluded ? 'opacity-60' : ''}`}>
           <div className="flex items-baseline justify-between gap-4"><span className="font-medium">{g.charge}</span><span className={`amount text-sm ${g.excluded ? 'line-through' : ''}`}>{g.difference === null ? 'Question' : formatMoney(g.difference)}</span></div>
-          <div className="flex items-center justify-between gap-4 text-[15px] text-soft"><span>{REASON[g.reason]}, {count(g.lines, 'line')}</span>{can && <button type="button" className="link min-h-8" disabled={change.isPending} onClick={() => change.mutate({ findingIds: g.findingIds, excluded: !g.excluded })}>{g.excluded ? 'Put back' : 'Leave out'}<span className="sr-only"> {g.charge}, {REASON[g.reason]}</span></button>}</div>
+          <div className="flex items-center justify-between gap-4 text-[15px] text-[#3f395c]"><span>{REASON[g.reason]}, {count(g.lines, 'line')}</span>{can && <button type="button" className="link min-h-8" disabled={change.isPending} onClick={() => change.mutate({ findingIds: g.findingIds, excluded: !g.excluded })}>{g.excluded ? 'Put back' : 'Leave out'}<span className="sr-only"> {g.charge}, {REASON[g.reason]}</span></button>}</div>
         </li>
       ))}</ul>
       <p className="mt-1 flex items-baseline justify-between border-t border-ink/20 px-1 pt-4 font-semibold"><span>Total</span><span className="amount">{formatMoney(data.total)}</span></p>
       <div className="mt-3 empty:hidden"><Problem>{change.error?.message}</Problem></div>
-    </section>
+    </Glass></section>
   );
 }
 

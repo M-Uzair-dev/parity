@@ -6,9 +6,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { describeTerms, formatMoney } from '@parity/pricing';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle, Download, Search } from '@/components/icons';
+import { DomGlass } from '@/glass/DomGlass';
 import { api, useAction, useLoad, type BillDetail, type LinePage, type LineRow } from '@/lib/api';
 import { clause, count, day } from '@/lib/words';
-import { Confirm, Heading, Loading, Problem, Working } from '@/ui/kit';
+import { Clear, Confirm, Glass, Heading, Loading, Problem, Tray, Working } from '@/ui/kit';
 
 export function Bill() {
   const { id } = useParams<{ id: string }>(), router = useRouter(), [deleting, setDeleting] = useState(false);
@@ -25,19 +26,19 @@ export function Bill() {
   return (
     <>
       <Heading {...head} lead={about}>
-        {claim && <a href={`/api/bills/${id}/evidence.csv`} className="btn"><Download className="size-4.5" />Evidence file</a>}
+        {claim && <Clear><a href={`/api/bills/${id}/evidence.csv`} className="btn btn-clear"><Download className="size-4.5" />Evidence file</a></Clear>}
         {data.dispute ? <Link href={`/app/disputes/${data.dispute.id}`} className="btn btn-ink">Open the dispute</Link> : claim && <button type="button" className="btn btn-ink" disabled={dispute.isPending} onClick={() => dispute.mutate()}>Write the dispute email</button>}
       </Heading>
       <Problem>{dispute.error?.message ?? again.error?.message}</Problem>
-      <section className="panel mt-2 p-6 sm:p-9">
-        {data.overcharged ? <><h2 className="text-soft">Overcharged on {count(data.over, 'line')}</h2><p className="mt-1 text-[clamp(3rem,6vw,4.5rem)] leading-none font-semibold tracking-[-0.045em]">{formatMoney(data.overcharged)}</p></>
+      <section className="mt-2"><Glass className="p-6 sm:p-9">
+        {data.overcharged ? <><h2 className="text-[#3f395c]">Overcharged on {count(data.over, 'line')}</h2><p className="mt-1 text-[clamp(3rem,6vw,4.5rem)] leading-none font-semibold tracking-[-0.045em]">{formatMoney(data.overcharged)}</p></>
           : <h2 className="flex items-center gap-3 text-[2rem] leading-tight font-medium tracking-tight"><CheckCircle className="size-8 text-match" />No overcharges on this bill</h2>}
         <dl className="mt-7 flex flex-wrap gap-x-12 gap-y-4">
-          {data.reasons.map(r => <div key={r.reason}><dt className="text-[15px] text-soft">{r.title}</dt><dd className="text-xl font-medium tracking-tight">{count(r.count, 'line')}{r.difference !== null && <span className="font-normal text-soft">, {formatMoney(r.difference)}</span>}</dd></div>)}
-          {data.credits.count > 0 && <div><dt className="text-[15px] text-soft">Credits given back</dt><dd className="text-xl font-medium tracking-tight">{formatMoney(-data.credits.total)}</dd></div>}
+          {data.reasons.map(r => <div key={r.reason}><dt className="text-[15px] text-[#3f395c]">{r.title}</dt><dd className="text-xl font-medium tracking-tight">{count(r.count, 'line')}{r.difference !== null && <span className="font-normal text-[#3f395c]">, {formatMoney(r.difference)}</span>}</dd></div>)}
+          {data.credits.count > 0 && <div><dt className="text-[15px] text-[#3f395c]">Credits given back</dt><dd className="text-xl font-medium tracking-tight">{formatMoney(-data.credits.total)}</dd></div>}
         </dl>
         {!data.ordersName && <p className="mt-6 rounded-2xl bg-review-wash px-4 py-3 text-[15px] text-[#5e3d00]">No order file was added, so wrong quantities could not be found.</p>}
-      </section>
+      </Glass></section>
       <Lines bill={data} />
       <div className="mt-6 flex flex-wrap gap-2">
         {!data.dispute && <><button type="button" className="btn btn-small btn-plain" disabled={again.isPending || !data.contractReady} onClick={() => again.mutate('recheck')}>Check again</button><button type="button" className="btn btn-small btn-plain" disabled={again.isPending} onClick={() => again.mutate('rematch')}>Change label matches</button></>}
@@ -63,7 +64,7 @@ function Labels({ bill }: { bill: BillDetail }) {
         </li>
       ))}</ul>
       <Problem>{save.error?.message}</Problem>
-      <button className="btn btn-ink mt-5" disabled={save.isPending}>{save.isPending ? 'Checking' : 'Confirm and check the bill'}</button>
+      <Tray><button className="btn btn-ink" disabled={save.isPending}>{save.isPending ? 'Checking' : 'Confirm and check the bill'}</button></Tray>
     </form>
   );
 }
@@ -78,16 +79,18 @@ function Lines({ bill }: { bill: BillDetail }) {
   const line = data?.rows.find(r => r.id === picked) ?? data?.rows[0];
 
   return (
-    <section className="mt-6 grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
-      <div className="panel min-w-0 p-4 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">{tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setPage(0); }} className="h-10 rounded-full px-4 text-[15px] font-medium hover:bg-mist aria-pressed:bg-ink aria-pressed:text-white">{label}</button>)}</div>
+    <section className="mt-9 grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
+      <div className="min-w-0">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <DomGlass tint radius={28}><div role="group" aria-label="Show" className="flex flex-wrap gap-1 p-1.5">{tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setPage(0); }} className="h-10 rounded-full px-4 text-[15px] font-medium hover:bg-white/50 aria-pressed:bg-ink aria-pressed:text-white">{label}</button>)}</div></DomGlass>
           <label className="relative"><span className="sr-only">Search lines</span><Search className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-soft" /><input type="search" value={typed} onChange={e => setTyped(e.target.value)} placeholder="Label or order" className="field min-h-10! w-44 py-1! pl-10! text-[15px]!" /></label>
         </div>
-        {error && <div className="mt-4"><Problem>{error.message}</Problem></div>}
-        <ul className="mt-4" aria-label="Bill lines">{data?.rows.map(row => <Row key={row.id} row={row} on={row.id === line?.id} pick={() => setPicked(row.id)}>{row.id === line?.id && <Proof line={row} contractId={bill.contractId} />}</Row>)}</ul>
+        <div className="panel p-3 sm:p-5">
+        {error && <Problem>{error.message}</Problem>}
+        <ul aria-label="Bill lines">{data?.rows.map(row => <Row key={row.id} row={row} on={row.id === line?.id} pick={() => setPicked(row.id)}>{row.id === line?.id && <Proof line={row} contractId={bill.contractId} />}</Row>)}</ul>
         {data && !data.rows.length && <p className="px-3 py-8 text-soft">{search ? `No lines match "${search}".` : 'No lines here.'}</p>}
         {data && data.pages > 1 && <div className="mt-4 flex items-center justify-between px-2"><p className="text-[15px] text-soft">Page {page + 1} of {data.pages}, {count(data.total, 'line')}</p><div className="flex gap-1"><button type="button" aria-label="Previous page" disabled={!page} onClick={() => setPage(p => p - 1)} className="grid size-11 place-items-center rounded-full hover:bg-mist disabled:opacity-30"><ArrowLeft className="size-5" /></button><button type="button" aria-label="Next page" disabled={page + 1 >= data.pages} onClick={() => setPage(p => p + 1)} className="grid size-11 place-items-center rounded-full hover:bg-mist disabled:opacity-30"><ArrowRight className="size-5" /></button></div></div>}
+        </div>
       </div>
       {/* Beside the list when there is room, otherwise under the chosen line. */}
       <div className="max-lg:hidden lg:contents">{line && <Proof line={line} contractId={bill.contractId} />}</div>
@@ -117,11 +120,11 @@ function Proof({ line, contractId }: { line: LineRow; contractId: string }) {
       {!credit && (rule ? (
         <blockquote className="mt-5 rounded-sm bg-paper p-5 shadow-[0_24px_50px_-28px_rgb(60_60_140/0.6)]"><p className="text-lg leading-snug">{clause(rule.quote) || (rule.terms && describeTerms(rule.terms))}</p><footer className="mt-2.5 text-sm text-soft">{rule.page > 0 && rule.fileId ? <a href={`/api/contracts/${contractId}/files/${rule.fileId}#page=${rule.page}`} target="_blank" rel="noreferrer" className="link">Page {rule.page} of the contract</a> : 'A price you added'}</footer></blockquote>
       ) : <p className="mt-5 rounded-sm border-[1.5px] border-dashed border-[#b98a22] bg-review-wash p-5 leading-snug">No clause in the contract mentions this charge. Ask the warehouse where it comes from before you pay it.</p>)}
-      <dl className="mt-6 grid grid-cols-[1fr_auto] gap-y-2.5">
+      <div className="mt-6"><Glass still radius={24}><dl className="grid grid-cols-[1fr_auto] gap-y-2.5 p-5">
         {f && rule && <><dt className="col-span-2 text-sm text-[#3f395c]">How it was worked out</dt><dd className="amount col-span-2 mb-2 text-[15px] leading-relaxed">{f.calculation}</dd></>}
         <dt>{credit ? 'Given back' : 'Billed'}</dt><dd className="amount text-right">{formatMoney(Math.abs(line.total))}</dd>
         {f?.expected != null && <><dt>Agreed</dt><dd className="amount text-right">{formatMoney(f.expected)}</dd><dt className="border-t border-ink/20 pt-2.5 font-semibold">Difference</dt><dd className="amount border-t border-ink/20 pt-2.5 text-right font-semibold">{formatMoney(Math.abs(f.difference!))}{!over && ' under'}</dd></>}
-      </dl>
+      </dl></Glass></div>
     </aside>
   );
 }

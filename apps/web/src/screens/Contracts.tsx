@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useLoad, type ContractRow } from '@/lib/api';
 import { CONTRACT, count, day } from '@/lib/words';
-import { Empty, Heading, Loading, Tag } from '@/ui/kit';
+import { Empty, Glass, Heading, Loading, Tag } from '@/ui/kit';
 
 export function Contracts() {
   const { data, error } = useLoad<ContractRow[]>('/contracts', c => c.some(x => x.status === 'reading'));
@@ -12,12 +12,12 @@ export function Contracts() {
   return (
     <>
       <Heading title="Contracts"><Link href="/app/contracts/new" className="btn btn-ink">Add a contract</Link></Heading>
-      <ul className="panel divide-y divide-line px-3 py-2 sm:px-5">
+      <Glass><ul className="divide-y divide-ink/10 px-3 py-2 sm:px-5">
         {data.map(c => {
           const [label, tone] = CONTRACT[c.status], changes = c.files.filter(f => f.kind === 'amendment').length;
-          return <li key={c.id}><Link href={`/app/contracts/${c.id}`} className="-mx-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl px-4 py-5 hover:bg-mist"><span><span className="block text-lg font-medium">{c.vendor.name}</span><span className="text-[15px] text-soft">Added {day(c.createdAt)}. {count(c._count.rules, 'rule')}, {count(c._count.bills, 'bill')}{changes > 0 && `, ${count(changes, 'price change')}`}</span></span><Tag tone={tone}>{label}</Tag></Link></li>;
+          return <li key={c.id}><Link href={`/app/contracts/${c.id}`} className="-mx-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl px-4 py-5 hover:bg-white/45"><span><span className="block text-lg font-medium">{c.vendor.name}</span><span className="text-[15px] text-[#3f395c]">Added {day(c.createdAt)}. {count(c._count.rules, 'rule')}, {count(c._count.bills, 'bill')}{changes > 0 && `, ${count(changes, 'price change')}`}</span></span><Tag tone={tone}>{label}</Tag></Link></li>;
         })}
-      </ul>
+      </ul></Glass>
     </>
   );
 }

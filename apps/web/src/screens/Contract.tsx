@@ -8,7 +8,7 @@ import { Pencil, Plus, Trash } from '@/components/icons';
 import { api, useAction, useLoad, type ContractDetail, type RuleRow } from '@/lib/api';
 import { SAMPLE, sampleFile } from '@/lib/samples';
 import { clause, count, day } from '@/lib/words';
-import { Confirm, Dialog, FileBox, Heading, Loading, Problem, Tag, Working } from '@/ui/kit';
+import { Clear, Confirm, Dialog, FileBox, Glass, Heading, Loading, Problem, Tag, Tray, Working } from '@/ui/kit';
 import { RuleDialog } from './RuleDialog';
 
 export function Contract() {
@@ -34,19 +34,19 @@ export function Contract() {
   return (
     <>
       <Heading {...head} lead={<>{reviewing ? 'Compare each price with its clause. Fix anything that is wrong, then confirm.' : `${count(ready.length, 'price')} confirmed. New bills are checked against these.`}{files}</>}>
-        {!reviewing && <><button type="button" className="btn" onClick={() => setAsking('change')}>Add a price change</button><Link href={`/app/bills/new?contract=${id}`} className="btn btn-ink">Check a bill</Link></>}
+        {!reviewing && <><Clear><button type="button" className="btn btn-clear" onClick={() => setAsking('change')}>Add a price change</button></Clear><Link href={`/app/bills/new?contract=${id}`} className="btn btn-ink">Check a bill</Link></>}
       </Heading>
       <div className="grid gap-6">
         {failedChange && <Problem>The last price change could not be read, so nothing was changed. {failedChange}</Problem>}
         {open.length > 0 && <section className="rounded-[28px] bg-[radial-gradient(80%_120%_at_100%_0%,#a7dcfd,transparent_70%),radial-gradient(70%_120%_at_0%_0%,#cbc2ff,transparent_70%)] bg-[#e3eafb] p-5 sm:p-8"><h2 className="text-title">{open.length === 1 ? 'One clause can be read in two ways' : `${open.length} clauses can be read in different ways`}</h2><div className="mt-5 grid gap-4">{open.map(r => <Question key={r.id} contract={id} rule={r} />)}</div></section>}
         {ready.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Prices</h2><ul className="mt-3 divide-y divide-line">{ready.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
         {unclear.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Not checked</h2><p className="mt-1 px-2 text-soft">These clauses have no fixed price, so charges under them are marked for you to look at.</p><ul className="mt-3 divide-y divide-line">{unclear.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
-        <div className="flex flex-wrap items-center gap-3">
+        {reviewing && open.length > 0 && <p className="text-center text-[15px] text-[#3f395c]">Answer the open {open.length === 1 ? 'question' : 'questions'} before you confirm.</p>}
+        <Tray>
           {reviewing && <button type="button" className="btn btn-ink" disabled={open.length > 0 || confirm.isPending || !ready.length} onClick={() => confirm.mutate()}>Confirm {count(ready.length, 'price')}</button>}
           <button type="button" className="btn" onClick={() => setEditing('new')}><Plus className="size-4.5" />Add a price</button>
-          <button type="button" className="btn btn-plain" onClick={() => setAsking('delete')}>Delete contract</button>
-          {reviewing && open.length > 0 && <p className="text-[15px] text-soft">Answer the open {open.length === 1 ? 'question' : 'questions'} first</p>}
-        </div>
+          <button type="button" className="btn" onClick={() => setAsking('delete')}>Delete contract</button>
+        </Tray>
         <Problem>{confirm.error?.message}</Problem>
       </div>
       <RuleDialog contract={id} rule={editing} rules={rules} onClose={() => setEditing(null)} />
@@ -81,13 +81,13 @@ function Question({ contract, rule }: { contract: string; rule: RuleRow }) {
   const answer = useAction((option: number | null) => api('POST', `/contracts/${contract}/rules/${rule.id}/answer`, { option })), { question } = rule;
   if (!question) return null;
   return (
-    <article className="rounded-[20px] bg-paper p-5 sm:p-6">
-      <h3 className="text-[15px] text-soft">{rule.name}</h3>
+    <article><Glass still radius={24} className="p-5 sm:p-6">
+      <h3 className="text-[15px] text-[#3f395c]">{rule.name}</h3>
       <p className="mt-0.5 text-lg leading-snug font-medium">{question.text}</p>
-      <div className="mt-3 border-l-2 border-[#c4bbfa] pl-4"><Clause contract={contract} rule={rule} /></div>
+      <div className="mt-3 border-l-2 border-[#8f83e0] pl-4"><Clause contract={contract} rule={rule} /></div>
       <div className="mt-5 flex flex-wrap gap-2.5">{question.options.map((o, i) => <button key={o.label} type="button" className="btn h-auto max-w-full py-2.5 text-left whitespace-normal" disabled={answer.isPending} onClick={() => answer.mutate(i)}>{o.label}</button>)}<button type="button" className="btn btn-plain" disabled={answer.isPending} onClick={() => answer.mutate(null)}>Not sure</button></div>
       <div className="mt-3 empty:hidden"><Problem>{answer.error?.message}</Problem></div>
-    </article>
+    </Glass></article>
   );
 }
 

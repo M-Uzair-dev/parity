@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle, Close, FileText, Upload } from '@/components/icons';
+import { DomGlass } from '@/glass/DomGlass';
 import type { Tone } from '@/lib/words';
 
 export function Heading({ title, lead, back, children }: { title: ReactNode; lead?: ReactNode; back?: { href: string; label: string }; children?: ReactNode }) {
@@ -18,13 +19,22 @@ export function Heading({ title, lead, back, children }: { title: ReactNode; lea
   );
 }
 
+/** A glass card. For summaries and short lists; long tables and forms stay on paper. */
+export const Glass = ({ className = '', radius = 28, still, children }: { className?: string; radius?: number; still?: boolean; children: ReactNode }) => <DomGlass tint radius={radius} still={still} className="min-w-0"><div className={className}>{children}</div></DomGlass>;
+
+/** A glass button. The button or link inside brings the `btn btn-clear` classes. */
+export const Clear = ({ children }: { children: ReactNode }) => <DomGlass tint className="w-fit">{children}</DomGlass>;
+
+/** A glass tray that stays at the bottom of the window while the list moves behind it. On phones it ends the page. */
+export const Tray = ({ children }: { children: ReactNode }) => <div className="z-20 mx-auto sm:sticky sm:bottom-4 mt-2 w-fit max-w-full"><DomGlass radius={36}><div className="flex flex-wrap items-center gap-2.5 p-3">{children}</div></DomGlass></div>;
+
 const TONES: Record<Tone, string> = { calm: 'bg-[#e6e9f8] text-[#3b3572]', todo: 'bg-review-wash text-[#6d4700]', over: 'bg-over-wash text-[#a3101d]', good: 'bg-match-wash text-[#0f5c38]' };
 export const Tag = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`inline-block rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap ${TONES[tone]}`}>{children}</span>;
 
 export const Problem = ({ children }: { children: ReactNode }) => (children ? <p role="alert" className="flex items-start gap-2.5 rounded-2xl bg-over-wash px-4 py-3 text-[15px] text-[#8d0f1a]"><AlertCircle className="mt-0.5 size-5 shrink-0" /><span>{children}</span></p> : null);
 
 export function Working({ title, children }: { title: string; children?: ReactNode }) {
-  return <div role="status" className="panel p-8 sm:p-12"><h2 className="text-title">{title}</h2>{children && <p className="mt-2 max-w-[38em] text-soft">{children}</p>}<div className="working mt-7 max-w-md" /></div>;
+  return <div role="status"><Glass className="p-8 sm:p-12"><h2 className="text-title">{title}</h2>{children && <p className="mt-2 max-w-[38em] text-soft">{children}</p>}<div className="working mt-7 max-w-md" /></Glass></div>;
 }
 
 export function Loading({ error }: { error?: Error | null }) {
@@ -32,7 +42,7 @@ export function Loading({ error }: { error?: Error | null }) {
 }
 
 export function Empty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
-  return <div className="panel px-8 py-14 sm:px-14 sm:py-20"><h2 className="text-title">{title}</h2><p className="mt-2 max-w-[34em] text-soft">{children}</p>{action && <div className="mt-7 flex flex-wrap gap-3">{action}</div>}</div>;
+  return <Glass className="px-8 py-14 sm:px-14 sm:py-20"><h2 className="text-title">{title}</h2><p className="mt-2 max-w-[34em] text-soft">{children}</p>{action && <div className="mt-7 flex flex-wrap gap-3">{action}</div>}</Glass>;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string, hintId: string | undefined) => ReactNode }) {
