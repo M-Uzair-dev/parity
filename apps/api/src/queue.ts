@@ -27,7 +27,7 @@ export class Queue implements OnApplicationShutdown {
 
   /** The same id is never queued twice, so asking again after a restart is safe. */
   async add<N extends keyof Jobs>(name: N, id: string, data: Jobs[N], delay = 0) {
-    await this.queue.add(name, data, { jobId: `${name}-${id}`, delay, attempts: 4, backoff: { type: 'exponential', delay: 4000 }, removeOnComplete: true, removeOnFail: true });
+    await this.queue.add(name, data, { jobId: `${name}-${id}`, delay, attempts: 5, backoff: { type: 'exponential', delay: 4000 }, removeOnComplete: true, removeOnFail: true });
   }
   async onApplicationShutdown() { await this.queue.close(); this.connection.disconnect(); }
 }

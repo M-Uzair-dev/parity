@@ -3,7 +3,9 @@
   "private": true,
   "packageManager": "pnpm@12.18.0",
   "scripts": {
-    "dev": "pnpm --filter web dev",
+    "setup": "docker compose up -d --wait && pnpm --filter api db:deploy",
+    "dev": "pnpm --parallel --filter web --filter api dev",
+    "start": "pnpm --parallel --filter web --filter api start",
     "build": "pnpm --filter web build",
     "test": "vitest run",
     "e2e": "pnpm --filter web e2e",

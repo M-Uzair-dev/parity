@@ -5,7 +5,7 @@ import { PostgresSaver } from '@langchain/langgraph-checkpoint-postgres';
 import { Inject, Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { formatMoney, parseMoney, type Money } from '@parity/pricing';
 import { z } from 'zod';
-import { chat, geminiSchema } from '../ai';
+import { chat, geminiSchema, PATIENCE } from '../ai';
 import { Db } from '../db';
 import { env } from '../env';
 import type { DisputeEvent } from '../queue';
@@ -105,7 +105,7 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
         invoice: dispute.bill.number, date: dispute.bill.date, total_overcharged: formatMoney(total),
         groups: groups.filter(g => !g.excluded).map(g => ({ number: g.number, charge: g.charge, reason: g.reason, lines: g.lines, billed: formatMoney(g.billed), agreed: g.agreed === null ? null : formatMoney(g.agreed), overcharged: g.difference === null ? null : formatMoney(g.difference), agreed_price: g.rule?.terms ?? null, contract_page: g.rule?.page || null })),
       }), { name: 'get_findings', description: 'The overcharges and open questions on this bill, grouped, with totals', schema: z.object({}) }),
-      tool(({ group }) => { const g = groups.find(x => x.number === group && !x.excluded); return g ? JSON.stringify({ clause: g.rule?.quote ?? 'The contract has no clause for this charge', page: g.rule?.page || null, examples: g.examples }) : 'No such group'; },
+      tool(({ group }) => { const g = groups.find(x => x.number === group && !x.excluded); return g ? JSON.stringify({ clause: g.rule?.quote.replaceAll(' | ', ', ') ?? 'The contract has no clause for this charge', page: g.rule?.page || null, examples: g.examples }) : 'No such group'; },
         { name: 'get_clause', description: 'The contract clause and example lines behind one finding group', schema: z.object({ group: z.number().int() }) }),
       tool(() => JSON.stringify({ status: dispute.status, agreed_credit: dispute.agreed === null ? null : formatMoney(Number(dispute.agreed)), received: formatMoney(Number(dispute.recovered)), messages: dispute.messages.map(m => ({ from: m.kind === 'sent' ? 'us' : 'vendor', date: m.createdAt.toISOString().slice(0, 10), text: m.body.slice(0, 4000) })) }) || '[]',
         { name: 'get_history', description: 'Every email sent and every reply received in this dispute', schema: z.object({}) }),
@@ -139,7 +139,7 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
       .addNode('prepare', async s => ({ messages: { restart: [new SystemMessage(RULES), new HumanMessage(this.task(s.event, await gatherFacts(this.db, s.disputeId)))] }, steps: 0, outcome: null }))
       .addNode('think', async s => {
         const { tools } = await lookups(s);
-        const answer = await chat().bindTools([...tools, ...handIns(s.event)], { tool_choice: 'any' }).invoke(s.messages);
+        const answer = await chat().bindTools([...tools, ...handIns(s.event)], { tool_choice: 'any' }).invoke(s.messages, PATIENCE);
         return { messages: [answer], steps: s.steps + 1 };
       })
       .addNode('act', async s => {

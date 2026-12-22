@@ -20,12 +20,13 @@ How to choose a type:
 
 Rules:
 - One entry per priced service. Two different services, such as pallet storage and shelf storage, get two different charge keys.
+- A service whose price depends on volume is one tiered entry. Never list its first price again as per_unit.
 - If a service has different prices for different date ranges, make one entry per range with the same charge key.
 - sourceQuote must be copied word for word from one page, and must contain every price in the rule. For a table, copy the whole row as one line. For tiers spread over several rows, copy all those rows in order.
 - Copy prices as written. Never calculate, convert or guess.
 - Read footnotes and exceptions. If one changes a price for some cases only, add it as a separate unsupported entry, with a charge key of its own, and keep the main rule.
 - Ask a question only when a clause can fairly be read in two or more ways that lead to different totals. The usual case is a tiered price that does not say whether the lower price covers all units or only those above the limit. If the text does say, do not ask. Give each option the complete rule it leads to, and a label in everyday words that says what happens, such as "Only the labels after the first 100 cost $0.95".
-- Skip payment terms, insurance limits, liability caps and anything else that is not a price for a service.`;
+- Skip payment terms, interest or fees for paying late, insurance limits, liability caps and anything else that is not a price for a service.`;
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'other';
 
@@ -52,6 +53,17 @@ export function verify(form: RuleFormValue, pages: string[], charges: string[]):
   }
 }
 
+/** A plain price that is only one step of a volume price in the same clause would let a charge be matched to the wrong one. */
+export function withoutRepeats(rules: ReadRule[]): ReadRule[] {
+  const text = (r: ReadRule) => r.sourceQuote.toLowerCase().replace(/[^a-z0-9.]/g, '').replace(/\.+$/, '');
+  return rules.filter(r => {
+    if (r.terms?.type !== 'per_unit') return true;
+    const { unitPrice } = r.terms;
+    return !rules.some(o => o !== r && o.page === r.page && (text(o).includes(text(r)) || text(r).includes(text(o)))
+      && [o.terms, ...(o.question?.options.map(q => q.terms) ?? [])].some(t => t?.type === 'tiered' && t.tiers.some(tier => tier.unitPrice === unitPrice)));
+  });
+}
+
 export async function readRules(pages: string[], existing: { charge: string; name: string }[] = []): Promise<ReadRule[]> {
   const document = pages.map((text, i) => `--- Page ${i + 1} ---\n${text}`).join('\n\n');
   const amendment = existing.length
@@ -59,5 +71,5 @@ export async function readRules(pages: string[], existing: { charge: string; nam
     : '';
   const { rules } = await fillForm(ContractForm, 'contract_rules', INSTRUCTIONS + amendment, document);
   const charges = [...new Set([...existing.map(e => e.charge), ...rules.map(r => key(r.charge))])];
-  return rules.map(r => verify(r, pages, charges));
+  return withoutRepeats(rules.map(r => verify(r, pages, charges)));
 }

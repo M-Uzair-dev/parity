@@ -1,15 +1,33 @@
-import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
 
 /** The whole product, with the real API and the real AI. Needs the API running and a GOOGLE_API_KEY. */
 const shots = process.env.SHOTS;
+// The free AI allowance is counted per minute, so these tests run one after the other and can wait out a full minute.
+const slow = { timeout: 75_000 };
+test.describe.configure({ mode: 'default' });
 
-test('a guest checks a bill, disputes it, gets the credit and keeps the account', async ({ page }) => {
-  test.setTimeout(170_000);
+/** Each finished screen is checked for accessibility, sideways scrolling and, when SHOTS is set, photographed. */
+async function look(page: Page, name: string) {
+  await page.waitForTimeout(500);
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  expect.soft(violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target).join(' | ')}`), name).toEqual([]);
+  expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+}
+async function readSample(page: Page) {
+  await page.goto('/app/contracts/new?sample');
+  await expect(page.getByText('northdock-contract.pdf')).toBeVisible();
+  await page.getByRole('button', { name: 'Read the contract' }).click();
+  await expect(page.getByRole('heading', { name: 'One clause can be read in two ways' })).toBeVisible(slow);
+}
+
+test('a guest checks a bill, disputes it, gets the credit and keeps the account', async ({ page, playwright, baseURL }) => {
+  test.setTimeout(300_000);
   const problems: string[] = [];
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   page.on('pageerror', e => problems.push(e.message));
-  const slow = { timeout: 45_000 };
-  const shot = async (name: string) => { if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); } };
+  const shot = (name: string) => look(page, name);
 
   await page.goto('/sign-in');
   await shot('01-sign-in');
@@ -39,8 +57,10 @@ test('a guest checks a bill, disputes it, gets the credit and keeps the account'
   await expect(page.getByTestId('line-proof')).toContainText('$630.00');
   await shot('06-results');
 
+  const bill = page.url().split('/').at(-1);
   await page.getByRole('button', { name: 'Write the dispute email' }).click();
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue(/\$145\.16/, slow);
+  const dispute = page.url().split('/').at(-1);
   await shot('07-dispute');
   await page.getByLabel('Email', { exact: true }).press('End');
   await page.getByLabel('Email', { exact: true }).pressSequentially(' Thank you.');
@@ -68,4 +88,49 @@ test('a guest checks a bill, disputes it, gets the credit and keeps the account'
   await expect(page.getByText('Test Person')).toBeVisible();
   await expect(page.getByRole('link', { name: '20931', exact: true })).toBeVisible();
   expect(problems).toEqual([]);
+
+  // Somebody else, signed in and holding the right addresses, gets nothing.
+  const stranger = await playwright.request.newContext({ baseURL });
+  await stranger.post('/api/auth/guest');
+  const mine = (await (await page.request.get('/api/contracts')).json())[0].id;
+  for (const path of [`contracts/${mine}`, `bills/${bill}`, `bills/${bill}/lines`, `bills/${bill}/original`, `bills/${bill}/evidence.csv`, `disputes/${dispute}`]) {
+    expect((await page.request.get(`/api/${path}`)).status(), path).toBe(200);
+    expect((await stranger.get(`/api/${path}`)).status(), path).toBe(404);
+  }
+  for (const path of [`contracts/${mine}`, `bills/${bill}`]) expect((await stranger.delete(`/api/${path}`)).status(), path).toBe(404);
+  expect((await stranger.post(`/api/disputes/${dispute}/close`, { data: { amount: '0' } })).status()).toBe(404);
+  for (const path of ['contracts', 'bills', 'disputes']) expect(await (await stranger.get(`/api/${path}`)).json(), path).toEqual([]);
+  await stranger.dispose();
+});
+
+test('a price change is used from its start date', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
+  await expect(page.getByRole('heading', { name: 'Start with your warehouse contract' })).toBeVisible();
+  await readSample(page);
+  await page.getByRole('button', { name: /only|first 100|above/i }).first().click();
+  await page.getByRole('button', { name: /^Confirm \d+ prices$/ }).click();
+  await page.getByRole('button', { name: 'Add a price change' }).click();
+  await page.getByRole('button', { name: 'Use the sample' }).click();
+  await page.getByRole('button', { name: 'Read the change' }).click();
+  await expect(page.getByText('$16.00 per pallet')).toBeVisible(slow);
+  await expect(page.getByText('Until Mar 31, 2026')).toHaveCount(2);
+  await expect(page.getByText('From Apr 1, 2026')).toHaveCount(2);
+  await look(page, '10-price-change');
+  await page.getByRole('button', { name: /^Confirm \d+ prices$/ }).click();
+  const id = page.url().split('/').at(-1);
+
+  // The April bill uses the new prices, so nothing on it is overcharged.
+  const file = async (name: string, mimeType = 'text/csv') => ({ name, mimeType, buffer: await (await page.request.get(`/samples/${name}`)).body() });
+  await expect(page.getByRole('link', { name: 'Check a bill' })).toBeVisible();
+  const sent = await page.request.post('/api/bills', { multipart: {
+    contractId: id!, number: '21044', date: '2026-04-30', bill: await file('northdock-invoice-21044.csv'), orders: await file('orders-2026-04.csv'),
+    columns: JSON.stringify({ label: 'Service Code', quantity: 'Qty', total: 'Amount', orderId: 'Order ID', date: 'Service Date' }), orderColumns: JSON.stringify({ orderId: 'Order ID', items: 'Items' }),
+  } });
+  expect(sent.ok(), await sent.text()).toBe(true);
+  await page.goto(`/app/bills/${(await sent.json()).id}`);
+  await page.getByRole('button', { name: 'Confirm and check the bill' }).click(slow);
+  await expect(page.getByRole('heading', { name: 'No overcharges on this bill' })).toBeVisible(slow);
+  await look(page, '11-clean-bill');
 });

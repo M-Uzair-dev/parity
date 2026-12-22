@@ -7,7 +7,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { describeTerms, formatMoney } from '@parity/pricing';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle, Download, Search } from '@/components/icons';
 import { api, useAction, useLoad, type BillDetail, type LinePage, type LineRow } from '@/lib/api';
-import { count, day } from '@/lib/words';
+import { clause, count, day } from '@/lib/words';
 import { Confirm, Heading, Loading, Problem, Working } from '@/ui/kit';
 
 export function Bill() {
@@ -99,7 +99,7 @@ const colour = (line: LineRow) => { const d = line.finding?.difference; return !
 
 function Row({ row, on, pick }: { row: LineRow; on: boolean; pick: () => void }) {
   return (
-    <li><button type="button" aria-pressed={on} onClick={pick} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 rounded-xl px-3 py-2.5 text-left hover:bg-mist aria-pressed:bg-mist sm:grid-cols-[1fr_6rem_7rem]">
+    <li><button type="button" aria-pressed={on} onClick={pick} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 rounded-xl px-3 py-2.5 text-left hover:bg-mist aria-pressed:bg-[#f3f4ff] aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-[#b5abf6] sm:grid-cols-[1fr_6rem_7rem]">
       <span className="min-w-0"><span className="block truncate leading-tight font-medium">{row.label}</span><span className="text-sm text-soft">Line {row.position}{row.orderId && `, order ${row.orderId}`}</span></span>
       <span className="amount text-right text-sm max-sm:hidden">{formatMoney(row.total)}</span><span className={`amount text-right text-sm ${colour(row)}`}>{difference(row)}</span>
     </button></li>
@@ -114,7 +114,7 @@ function Proof({ line, contractId }: { line: LineRow; contractId: string }) {
       <h3 className="text-title mt-2 break-words">{line.label}</h3>
       <p className="text-[15px] text-[#3f395c]">{[rule?.name, `line ${line.position}`, line.orderId && `order ${line.orderId}`, line.serviceDate && day(line.serviceDate), `quantity ${line.quantity.toLocaleString('en-US')}`].filter(Boolean).join(', ')}</p>
       {!credit && (rule ? (
-        <blockquote className="mt-5 rounded-sm bg-paper p-5 shadow-[0_24px_50px_-28px_rgb(60_60_140/0.6)]"><p className="text-lg leading-snug">{rule.quote || (rule.terms && describeTerms(rule.terms))}</p><footer className="mt-2.5 text-sm text-soft">{rule.page > 0 && rule.fileId ? <a href={`/api/contracts/${contractId}/files/${rule.fileId}#page=${rule.page}`} target="_blank" rel="noreferrer" className="link">Page {rule.page} of the contract</a> : 'A price you added'}</footer></blockquote>
+        <blockquote className="mt-5 rounded-sm bg-paper p-5 shadow-[0_24px_50px_-28px_rgb(60_60_140/0.6)]"><p className="text-lg leading-snug">{clause(rule.quote) || (rule.terms && describeTerms(rule.terms))}</p><footer className="mt-2.5 text-sm text-soft">{rule.page > 0 && rule.fileId ? <a href={`/api/contracts/${contractId}/files/${rule.fileId}#page=${rule.page}`} target="_blank" rel="noreferrer" className="link">Page {rule.page} of the contract</a> : 'A price you added'}</footer></blockquote>
       ) : <p className="mt-5 rounded-sm border-[1.5px] border-dashed border-[#b98a22] bg-review-wash p-5 leading-snug">No clause in the contract mentions this charge. Ask the warehouse where it comes from before you pay it.</p>)}
       <dl className="mt-6 grid grid-cols-[1fr_auto] gap-y-2.5">
         {f && rule && <><dt className="col-span-2 text-sm text-[#3f395c]">How it was worked out</dt><dd className="amount col-span-2 mb-2 text-[15px] leading-relaxed">{f.calculation}</dd></>}

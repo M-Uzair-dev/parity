@@ -19,3 +19,5 @@ export function ago(value: string) {
   return day(value);
 }
 export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+/** A quoted table row, with commas where its columns were. */
+export const clause = (quote: string) => quote.replaceAll(' | ', ', ');

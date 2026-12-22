@@ -7,7 +7,7 @@ import { describeTerms } from '@parity/pricing';
 import { Pencil, Plus, Trash } from '@/components/icons';
 import { api, useAction, useLoad, type ContractDetail, type RuleRow } from '@/lib/api';
 import { SAMPLE, sampleFile } from '@/lib/samples';
-import { count, day } from '@/lib/words';
+import { clause, count, day } from '@/lib/words';
 import { Confirm, Dialog, FileBox, Heading, Loading, Problem, Tag, Working } from '@/ui/kit';
 import { RuleDialog } from './RuleDialog';
 
@@ -57,7 +57,7 @@ export function Contract() {
 }
 
 const Clause = ({ contract, rule }: { contract: string; rule: RuleRow }) => rule.page > 0
-  ? <blockquote className="text-[15px] leading-relaxed text-[#3f395c]">{rule.sourceQuote}{rule.fileId && <a href={`/api/contracts/${contract}/files/${rule.fileId}#page=${rule.page}`} target="_blank" rel="noreferrer" className="link ml-2 whitespace-nowrap text-ink">Page {rule.page}</a>}</blockquote>
+  ? <blockquote className="text-[15px] leading-relaxed text-[#3f395c]">{clause(rule.sourceQuote)}{rule.fileId && <a href={`/api/contracts/${contract}/files/${rule.fileId}#page=${rule.page}`} target="_blank" rel="noreferrer" className="link ml-2 whitespace-nowrap text-ink">Page {rule.page}</a>}</blockquote>
   : <p className="text-[15px] text-soft">Added by you</p>;
 
 function RuleItem({ contract, rule, onEdit }: { contract: string; rule: RuleRow; onEdit: () => void }) {

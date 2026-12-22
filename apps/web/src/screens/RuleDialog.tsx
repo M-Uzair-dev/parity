@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { formatRate, type Terms } from '@parity/pricing';
 import { api, useAction, type RuleRow } from '@/lib/api';
+import { clause } from '@/lib/words';
 import { Dialog, Field, Problem } from '@/ui/kit';
 
 const TYPES: Record<Terms['type'], string> = { per_unit: 'Price for each unit', first_plus_additional: 'First item, then each extra item', flat: 'One fixed fee', tiered: 'Price depends on volume', percentage: 'Percentage of other charges', minimum: 'Monthly minimum' };
@@ -42,7 +43,7 @@ export function RuleDialog({ contract, rule, rules, onClose }: { contract: strin
   return (
     <Dialog open={!!rule} onClose={onClose} title={current ? `Edit ${current.name}` : 'Add a price'}>
       <form className="grid gap-4.5" onSubmit={e => { e.preventDefault(); submit(); }}>
-        {current?.sourceQuote && <blockquote className="rounded-xl bg-mist px-4 py-3 text-[15px]">{current.sourceQuote}</blockquote>}
+        {current?.sourceQuote && <blockquote className="rounded-xl bg-mist px-4 py-3 text-[15px]">{clause(current.sourceQuote)}</blockquote>}
         <Field label="Service">{id => <input id={id} className="field" value={form.name} onChange={e => set({ name: e.target.value })} />}</Field>
         <Field label="How it is priced">{id => <select id={id} className="field" value={form.type} onChange={e => set({ type: e.target.value as Form['type'] })}>{Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</Field>
         {form.type === 'per_unit' && <div className="grid gap-4.5 sm:grid-cols-2">{money('Price', 'price')}{unit}</div>}
