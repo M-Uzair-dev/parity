@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-ink: #17122b;
+  --color-soft: #5a5474;
+  --color-mist: #f1f5f8;
+  --color-paper: #ffffff;
+  --color-line: #dfe5ee;
+  --color-over: #d92d3a;
+  --color-over-wash: #fde4e4;
+  --color-match: #1b7f50;
+  --color-match-wash: #dcf3e6;
+  --color-review: #8a5a00;
+  --color-review-wash: #fff0c9;
+  --color-violet: #c4bbfa;
+  --color-sky: #7fd0fb;
+  --color-amber: #ffc94a;
+  --font-sans: var(--font-grotesk), system-ui, sans-serif;
+  --font-print: var(--font-print), ui-monospace, monospace;
+  --breakpoint-lg: 60rem;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { background: #f1f5f8; color: #17122b; font-family: var(--font-grotesk), system-ui, sans-serif; font-size: 17px; line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid #17122b; outline-offset: 3px; }
+  button { cursor: pointer; }
+  section[id] { scroll-margin-top: 24px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+
+@utility text-display { font-size: clamp(2.875rem, 5.5vw, 5.25rem); line-height: 1; letter-spacing: -0.04em; font-weight: 600; }
+@utility text-heading { font-size: clamp(2.25rem, 4vw, 3.5rem); line-height: 1.06; letter-spacing: -0.035em; font-weight: 500; }
+@utility text-title { font-size: clamp(1.375rem, 1.8vw, 1.625rem); line-height: 1.2; letter-spacing: -0.02em; font-weight: 500; }
+@utility text-lead { font-size: clamp(1.125rem, 1.45vw, 1.3125rem); line-height: 1.5; letter-spacing: -0.01em; }
+@utility shell { width: min(1280px, 100% - clamp(2.5rem, 8vw, 8rem)); margin-inline: auto; }
+@utility amount { font-family: var(--font-print), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
