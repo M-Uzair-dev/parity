@@ -1,0 +1,15 @@
+name: parity
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: parity, POSTGRES_PASSWORD: parity, POSTGRES_DB: parity }
+    ports: ['127.0.0.1:5440:5432']
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U parity'], interval: 3s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+    # the queue must never lose a job to eviction
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    ports: ['127.0.0.1:6390:6379']
+    volumes: [redis:/data]
+volumes: { postgres: {}, redis: {} }

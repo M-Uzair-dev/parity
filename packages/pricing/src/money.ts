@@ -22,3 +22,18 @@ export function formatMoney(money: Money): string {
   const whole = Math.floor(cents / 100).toLocaleString('en-US');
   return `${money < 0 && cents > 0 ? '-' : ''}$${whole}.${String(cents % 100).padStart(2, '0')}`;
 }
+
+/** A unit price in full, so $0.125 is not shown as $0.13. */
+export function formatRate(money: Money): string {
+  if (money % CENT === 0) return formatMoney(money);
+  const digits = String(Math.abs(money)).padStart(5, '0');
+  return `${money < 0 ? '-' : ''}$${Number(digits.slice(0, -4)).toLocaleString('en-US')}.${digits.slice(-4).replace(/0+$/, '')}`;
+}
+
+/** Like parseMoney, but also reads credits written as -12.00, $-12.00 or (12.00). */
+export function parseSignedMoney(text: string): Money | null {
+  const t = text.trim();
+  const negative = /^\(.+\)$/.test(t) || /^\$?-|^-\$?/.test(t);
+  const money = parseMoney(negative ? t.replace(/[()-]/g, '') : t);
+  return money === null ? null : negative ? -money || 0 : money;
+}

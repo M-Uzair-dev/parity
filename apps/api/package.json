@@ -1,0 +1,48 @@
+{
+  "name": "api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "start": "tsx --env-file=../../.env src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "samples": "tsx scripts/samples.ts",
+    "eval": "tsx --env-file=../../.env scripts/eval.ts",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.5.6",
+    "@langchain/google-genai": "^2.3.11",
+    "@langchain/langgraph": "^1.8.1",
+    "@langchain/langgraph-checkpoint-postgres": "^1.2.0",
+    "@nestjs/common": "^12.7.4",
+    "@nestjs/core": "^12.7.4",
+    "@nestjs/jwt": "^12.0.5",
+    "@nestjs/platform-express": "^12.7.4",
+    "@parity/pricing": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "bullmq": "^6.9.0",
+    "cookie-parser": "^1.4.7",
+    "csv-parse": "^7.0.3",
+    "ioredis": "^6.2.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "tsx": "^4.23.16",
+    "unpdf": "^3.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^24.19.5",
+    "pdf-lib": "^1.17.1",
+    "prisma": "7.10.1",
+    "typescript": "^5.9.3"
+  }
+}

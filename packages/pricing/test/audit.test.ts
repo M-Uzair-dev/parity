@@ -11,7 +11,7 @@ test('prices each rule type', () => {
   expect(priceFor({ id: 'r3', charge: 'returns', type: 'flat', amount: 57500, sourceQuote: 'q', page: 5 }, 1)).toBe(57500);
 });
 
-test('a correct line has no finding', () => expect(auditLines([line({})], [pick])).toEqual({ findings: [], overcharged: 0, needsReview: 0 }));
+test('a correct line has no finding', () => expect(auditLines([line({})], [pick])).toEqual({ findings: [], overcharged: 0, undercharged: 0, needsReview: 0 }));
 
 test('a wrong price shows its working', () => {
   const r = auditLines([line({ charge: 'storage', billedQuantity: 42, actualQuantity: 42, billedTotal: 7560000 })], [storage]);

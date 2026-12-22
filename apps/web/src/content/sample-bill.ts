@@ -1,4 +1,4 @@
-import { parseMoney, type BillLine, type Rule } from '@parity/pricing';
+import { parseMoney, type BillLine, type LineRule } from '@parity/pricing';
 
 const usd = (text: string) => {
   const money = parseMoney(text);
@@ -9,7 +9,7 @@ const usd = (text: string) => {
 /** Fictional. Every figure on the page comes from here. */
 export const SAMPLE_INVOICE = { number: '20931', vendor: 'Northdock Fulfilment', month: 'March 2026' };
 
-export const SAMPLE_RULES: Rule[] = [
+export const SAMPLE_RULES: LineRule[] = [
   { id: 'pick', charge: 'pick_pack', type: 'first_plus_additional', firstPrice: usd('2.50'), additionalPrice: usd('0.40'), page: 4,
     sourceQuote: 'Pick and pack is $2.50 for the first item and $0.40 for each additional item.' },
   { id: 'storage', charge: 'storage', type: 'per_unit', unitPrice: usd('15.00'), unit: 'pallet', page: 4,

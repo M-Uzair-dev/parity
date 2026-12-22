@@ -1,0 +1,302 @@
+// Money is a whole number of 1/10,000 dollar. Every record leads back to one User.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ContractStatus {
+  reading
+  needs_review
+  active
+  failed
+}
+enum FileKind {
+  base
+  amendment
+}
+enum FileStatus {
+  reading
+  read
+  failed
+}
+enum RuleStatus {
+  ready
+  needs_answer
+  unsupported
+}
+enum BillStatus {
+  checking
+  needs_labels
+  ready
+  failed
+}
+enum FindingReason {
+  wrong_price
+  wrong_quantity
+  duplicate
+  no_contract_basis
+  cannot_check
+}
+enum DisputeStatus {
+  drafting
+  draft_ready
+  waiting_for_vendor
+  reviewing_reply
+  waiting_for_credit
+  closed
+}
+enum DraftSource {
+  agent
+  rewrite
+  manual
+  template
+}
+enum MessageKind {
+  sent
+  reply
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String?  @unique
+  passwordHash String?
+  isGuest      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  vendors      Vendor[]
+  contracts    Contract[]
+  bills        Bill[]
+  disputes     Dispute[]
+  events       Event[]
+}
+
+model Vendor {
+  id           String  @id @default(uuid())
+  userId       String
+  name         String
+  /// Column names the user chose last time
+  billColumns  Json    @default("{}")
+  orderColumns Json    @default("{}")
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contracts    Contract[]
+  bills        Bill[]
+  labels       LabelMapping[]
+
+  @@unique([userId, name])
+}
+
+model Contract {
+  id        String         @id @default(uuid())
+  userId    String
+  vendorId  String
+  status    ContractStatus @default(reading)
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor    Vendor         @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  files     ContractFile[]
+  rules     Rule[]
+  bills     Bill[]
+
+  @@index([userId])
+}
+
+/// The contract itself, or an amendment that changes part of it
+model ContractFile {
+  id         String     @id @default(uuid())
+  contractId String
+  kind       FileKind
+  name       String
+  data       Bytes
+  /// Text of each page
+  pages      Json       @default("[]")
+  status     FileStatus @default(reading)
+  error      String?
+  createdAt  DateTime   @default(now())
+  contract   Contract   @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  rules      Rule[]
+
+  @@index([contractId])
+}
+
+model Rule {
+  id            String     @id @default(uuid())
+  contractId    String
+  fileId        String?
+  position      Int
+  charge        String
+  name          String
+  /// Terms from @parity/pricing. Null until the clause is clear enough to price
+  terms         Json?
+  effectiveFrom String?
+  effectiveTo   String?
+  sourceQuote   String
+  page          Int
+  status        RuleStatus
+  /// Why this clause cannot be priced
+  problem       String?
+  /// { text, options: [{ label, terms, effectiveFrom, effectiveTo }] }
+  question      Json?
+  /// The chosen option, or "Not sure". Saved so it is never asked again
+  answer        String?
+  edited        Boolean    @default(false)
+  contract      Contract   @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  file          ContractFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([contractId])
+}
+
+/// What a vendor's own wording means. A null charge means "not in the contract"
+model LabelMapping {
+  id       String  @id @default(uuid())
+  vendorId String
+  label    String
+  charge   String?
+  vendor   Vendor  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, label])
+}
+
+model Bill {
+  id           String     @id @default(uuid())
+  userId       String
+  vendorId     String
+  contractId   String
+  number       String
+  /// Used for lines without a date
+  date         String
+  status       BillStatus @default(checking)
+  error        String?
+  fileName     String
+  data         Bytes
+  ordersName   String?
+  /// { label: charge or null }, proposed by AI and waiting for the user
+  suggestions  Json       @default("{}")
+  billed       BigInt     @default(0)
+  overcharged  BigInt     @default(0)
+  undercharged BigInt     @default(0)
+  needsReview  Int        @default(0)
+  /// Credits on this bill have been matched to disputes. They count only once
+  creditsUsed  Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor       Vendor     @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  contract     Contract   @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  lines        BillLine[]
+  orders       Order[]
+  dispute      Dispute?
+
+  @@unique([vendorId, number])
+  @@index([userId])
+}
+
+model BillLine {
+  id          String   @id @default(uuid())
+  billId      String
+  position    Int
+  label       String
+  orderId     String?
+  serviceDate String?
+  quantity    Float
+  /// Negative for a credit
+  total       BigInt
+  bill        Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  finding     Finding?
+
+  @@unique([billId, position])
+}
+
+model Order {
+  billId  String
+  orderId String
+  items   Int
+  bill    Bill   @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@id([billId, orderId])
+}
+
+model Finding {
+  id          String        @id @default(uuid())
+  lineId      String        @unique
+  ruleId      String?
+  reason      FindingReason
+  expected    BigInt?
+  difference  BigInt?
+  calculation String
+  /// The user chose not to dispute this one
+  excluded    Boolean       @default(false)
+  line        BillLine      @relation(fields: [lineId], references: [id], onDelete: Cascade)
+}
+
+model Dispute {
+  id        String        @id @default(uuid())
+  userId    String
+  billId    String        @unique
+  status    DisputeStatus @default(drafting)
+  /// What the vendor has agreed to credit, once known
+  agreed    BigInt?
+  recovered BigInt        @default(0)
+  sentAt    DateTime?
+  remindAt  DateTime?
+  closedAt  DateTime?
+  error     String?
+  /// The event the agent is working on. Kept until it finishes, so a restart can pick it up
+  pending   Json?
+  /// Charges the agent suggests leaving out, waiting for the user to agree: { lineIds, amount, note }
+  proposal  Json?
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bill      Bill          @relation(fields: [billId], references: [id], onDelete: Cascade)
+  drafts    Draft[]
+  messages  Message[]
+  events    Event[]
+
+  @@index([userId, status])
+}
+
+model Draft {
+  id          String      @id @default(uuid())
+  disputeId   String
+  /// The event that caused this draft. Unique, so a retried job cannot write a second one
+  eventId     String?     @unique
+  source      DraftSource
+  subject     String
+  body        String
+  attachments Json        @default("[]")
+  note        String?
+  createdAt   DateTime    @default(now())
+  dispute     Dispute     @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId, createdAt])
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  disputeId String
+  kind      MessageKind
+  body      String
+  /// For replies: { outcome, amount, summary }
+  reading   Json?
+  createdAt DateTime    @default(now())
+  dispute   Dispute     @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId, createdAt])
+}
+
+/// The log of everything that happened
+model Event {
+  id        String   @id @default(uuid())
+  userId    String
+  disputeId String?
+  text      String
+  href      String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dispute   Dispute? @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
