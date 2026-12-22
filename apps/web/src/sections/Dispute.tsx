@@ -51,7 +51,7 @@ export function Dispute() {
     <section className="py-20 lg:py-28">
       <div className="relative mx-auto w-[min(1408px,100%-1.5rem)] overflow-hidden rounded-[40px] bg-[radial-gradient(60%_80%_at_8%_0%,#b8acfb,transparent_70%),radial-gradient(60%_90%_at_100%_10%,#86d0fd,transparent_70%),radial-gradient(70%_70%_at_45%_110%,#ffbf93,transparent_70%)] bg-[#d3dcfa] px-5 py-14 sm:px-10 lg:px-16 lg:py-20">
         <div className="grid items-center gap-12 lg:grid-cols-[5fr_7fr] lg:gap-16">
-          <div data-dissolve>
+          <div>
             <h2 className="text-heading">The email is written. You decide when it goes.</h2>
             <p className="text-lead mt-5 max-w-[26em]">Ask for a change, edit it yourself, then send it from your own inbox.</p>
             <div className="mt-8 flex flex-wrap gap-2.5" role="group" aria-label="Rewrite the email">
@@ -64,7 +64,7 @@ export function Dispute() {
           </div>
 
           <div className="rounded-[24px] bg-paper p-5 shadow-[0_50px_90px_-40px_rgb(50_40_130/0.6)] sm:p-7">
-            <div data-dissolve>
+            <div>
               <div className="flex min-h-11 items-center justify-between gap-4 border-b border-line pb-3">
                 <p className="font-semibold">Invoice {SAMPLE_INVOICE.number}: {TOTAL} overcharged</p>
                 {past.length > 0 && <button type="button" onClick={undo} className="flex h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium hover:bg-mist"><Undo className="size-4.5" />Undo</button>}

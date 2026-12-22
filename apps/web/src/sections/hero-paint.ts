@@ -1,6 +1,7 @@
 import { auditLines, formatMoney, priceFor, type BillLine, type Finding, type Rule } from '@parity/pricing';
 import { SAMPLE_INVOICE, SAMPLE_LINES, SAMPLE_RULES } from '@/content/sample-bill';
 import type { Rect, Scene } from '@/glass/GlassScene';
+import type { Look } from './hero-intro';
 
 export const SAMPLE_AUDIT = auditLines(SAMPLE_LINES, SAMPLE_RULES);
 export type Row = { line: BillLine; finding: Finding | undefined; status: 'over' | 'match' | 'review'; agreedText: string };
@@ -15,6 +16,12 @@ export const ROWS: Row[] = SAMPLE_LINES.map(line => {
 
 /** The hero shows the first few lines of the bill, enough to get the idea. */
 export const LENS_ROWS = 4;
+/** The bill once everything on it has been checked. */
+export const CHECKED: Look = { card: 1, band: 1, marks: Array(LENS_ROWS).fill(1), total: SAMPLE_AUDIT.overcharged, tabs: 1 };
+/** What each shown line adds to the total, and what the rest of the bill adds. */
+export const FOUND = ROWS.slice(0, LENS_ROWS).map(r => (r.status === 'over' ? r.finding!.difference! : 0));
+export const UNSEEN = SAMPLE_AUDIT.overcharged - FOUND.reduce((a, b) => a + b, 0);
+
 const INK = '#17122b', SOFT = '#5a5474', RED = '#cc2431', GREEN = '#1b7f50';
 /** Top to bottom: the contract tucked behind the bill, the bill itself, and the email tucked under it. */
 const TAB = 52, HEADER = 84, ROW = 62, FOOTER = 86;
@@ -75,9 +82,22 @@ export function paintLight(ctx: CanvasRenderingContext2D, { width: W, height: H 
   ctx.fillRect(0, H - 26, W, 26);
 }
 
+/** The light never changes while the page keeps its size, so it is painted once and copied after that. */
+let light: { key: string; canvas: HTMLCanvasElement } | undefined;
+function copyLight(ctx: CanvasRenderingContext2D, scene: Scene) {
+  const { width, height } = ctx.canvas, key = `${width} ${height}`;
+  if (light?.key !== key) {
+    const canvas = Object.assign(document.createElement('canvas'), { width, height }), own = canvas.getContext('2d', { alpha: false })!;
+    own.setTransform(ctx.getTransform());
+    paintLight(own, scene);
+    light = { key, canvas };
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(light.canvas, 0, 0); ctx.restore();
+}
+
 /** The bill as it was sent. With `revealed`, the space under the lens shows what was agreed. */
-export function paintHero(ctx: CanvasRenderingContext2D, scene: Scene, active: number, revealed: boolean) {
-  paintLight(ctx, scene);
+export function paintHero(ctx: CanvasRenderingContext2D, scene: Scene, active: number, revealed: boolean, look: Look = CHECKED) {
+  copyLight(ctx, scene);
   const box = scene.rect('invoice');
   if (!box) return;
   const { compact, units, u, lensX } = grid(box);
@@ -92,8 +112,13 @@ export function paintHero(ctx: CanvasRenderingContext2D, scene: Scene, active: n
   const y = (i: number) => HEADER + ROW * (i + 0.5);
 
   ctx.save();
+  // through the lens the bill is always complete
+  const card = revealed ? 1 : look.card, band = revealed ? 1 : look.band;
+  if (!card) { ctx.restore(); return; }
   ctx.translate(box.x, box.y);
   ctx.scale(u, u);
+  ctx.translate(0, (1 - card) * 56);
+  ctx.globalAlpha = card;
   ctx.textBaseline = 'middle';
   ctx.letterSpacing = '-0.3px';
 
@@ -119,8 +144,9 @@ export function paintHero(ctx: CanvasRenderingContext2D, scene: Scene, active: n
     text(label, tabPad + 27, middle, tabText, 400, SOFT);
     text(value, units - tabPad, middle, tabText, 600, INK, 'right');
   };
-  sheet(0, 'M3 1h8l4 4v12H3ZM11 1v4h4M6 9h6M6 13h6', `Contract, page ${rule?.page}`, term(rule), TAB / 2 + 1);
-  sheet(TAB + BILL - 40, 'M1 3h16v12H1ZM1 4l8 6 8-6', compact ? 'Dispute email' : 'Dispute email written', compact ? 'Ready to send' : 'Ready for you to send', TAB + BILL + TAB / 2 - 1);
+  const tuck = (1 - look.tabs) * (TAB + 4);
+  if (look.tabs) sheet(tuck, 'M3 1h8l4 4v12H3ZM11 1v4h4M6 9h6M6 13h6', `Contract, page ${rule?.page}`, term(rule), TAB / 2 + 1 + tuck);
+  if (look.tabs) sheet(TAB + BILL - 40 - tuck, 'M1 3h16v12H1ZM1 4l8 6 8-6', compact ? 'Dispute email' : 'Dispute email written', compact ? 'Ready to send' : 'Ready for you to send', TAB + BILL + TAB / 2 - 1 - tuck);
 
   ctx.translate(0, TAB);
   ctx.save();
@@ -131,8 +157,10 @@ export function paintHero(ctx: CanvasRenderingContext2D, scene: Scene, active: n
   ctx.beginPath(); ctx.roundRect(0, 0, units, BILL, compact ? 22 : 28); ctx.fill();
   ctx.restore();
 
+  ctx.globalAlpha = card * band;
   ctx.fillStyle = over ? '#fde3e3' : '#def3e7';
   ctx.beginPath(); ctx.roundRect(compact ? 8 : 14, y(active) - (compact ? 21 : 27), units - (compact ? 16 : 28), compact ? 42 : 54, 14); ctx.fill();
+  ctx.globalAlpha = card;
 
   if (revealed) {
     text('Agreed', lensX, y(active) - (compact ? 29 : 38), compact ? 12 : 15, 400, SOFT, 'center');
@@ -142,26 +170,37 @@ export function paintHero(ctx: CanvasRenderingContext2D, scene: Scene, active: n
     return;
   }
 
-  const mark = (x: number, at: number, wrong: boolean) => {
+  const mark = (x: number, at: number, wrong: boolean, size: number) => {
+    if (size < 1) {
+      // an open ring waits for the lens
+      ctx.strokeStyle = '#c9c6dc';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, at, 9, 0, Math.PI * 2); ctx.stroke();
+      if (!size) return;
+    }
+    ctx.save();
+    ctx.translate(x, at); ctx.scale(size, size); ctx.translate(-x, -at);
     ctx.fillStyle = wrong ? RED : GREEN;
     ctx.beginPath(); ctx.arc(x, at, 10, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2;
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.stroke(new Path2D(wrong ? `M${x} ${at - 4.5}v5M${x} ${at + 4.4}v.1` : `M${x - 4} ${at + 0.3}l2.8 2.8 5.2-5.8`));
+    ctx.restore();
   };
   text(`Invoice ${SAMPLE_INVOICE.number}`, pad, 44, compact ? 18 : 23, 600, INK);
   text('Billed', amountX, 45, compact ? 13 : 15, 400, SOFT, 'right');
   ROWS.slice(0, LENS_ROWS).forEach((r, i) => {
-    const on = i === active && over;
-    if (!compact) mark(pad + 10, y(i), r.status === 'over');
+    const on = i === active && over && band > 0.5;
+    if (!compact) mark(pad + 10, y(i), r.status === 'over', look.marks[i]!);
     text(compact ? r.line.label.split(',')[0]! : r.line.label, compact ? pad : pad + 31, y(i), compact ? 14 : 17.5, on ? 600 : 400, INK);
     text(formatMoney(r.line.billedTotal), amountX, y(i), compact ? 14 : 17.5, on ? 600 : 400, on ? RED : INK, 'right');
   });
   const foot = BILL - FOOTER;
   ctx.fillStyle = '#e4e8f1';
   ctx.fillRect(pad, foot + 8, units - pad * 2, 1);
-  text(compact ? 'Overcharged' : 'Overcharged in total', pad, foot + 47, compact ? 14 : 17.5, 400, INK);
-  text(formatMoney(SAMPLE_AUDIT.overcharged), amountX, foot + 47, compact ? 19 : 27, 600, INK, 'right');
+  text(compact ? 'Overcharged' : 'Overcharged in total', pad, foot + 37, compact ? 14 : 17.5, 400, INK);
+  text(`All ${ROWS.length} lines`, pad, foot + 59, compact ? 12 : 14.5, 400, SOFT);
+  text(formatMoney(look.total), amountX, foot + 47, compact ? 19 : 27, 600, INK, 'right');
   ctx.restore();
 }

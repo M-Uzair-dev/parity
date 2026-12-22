@@ -14,15 +14,13 @@ export type Painter = (ctx: CanvasRenderingContext2D, scene: Scene, revealed: bo
 export type SceneHandle = {
   /** Adds, moves or removes a free-floating shape. */
   setBody(id: string, body: Body | null): void;
-  /** Draws the backdrop again, after what it shows has changed. */
-  repaint(): void;
+  /** Draws the backdrop again, after what it shows has changed. `base` leaves what is seen through the lens as it was. */
+  repaint(only?: 'base'): void;
   scene(): Scene | null;
 };
 
 type Props = {
   paint: Painter;
-  /** The backdrop without any text. It shows through where the scene dissolves around the navigation bar. */
-  paintPlain: (ctx: CanvasRenderingContext2D, scene: Scene) => void;
   hasReveal?: boolean;
   /** Called after every layout change, before drawing. */
   onLayout?: (scene: Scene) => void;
@@ -37,17 +35,17 @@ type Props = {
  * A section whose backdrop and glass are drawn together, so the glass really bends what is behind it in every browser.
  * Children marked data-glass-control get a clear glass body of their own size.
  */
-export function GlassScene({ paint, paintPlain, hasReveal = false, onLayout, fallback, className = '', children, ref, ...rest }: Props) {
+export function GlassScene({ paint, hasReveal = false, onLayout, fallback, className = '', children, ref, ...rest }: Props) {
   const root = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handle = useRef<SceneHandle | null>(null);
-  const latest = useRef({ paint, paintPlain, onLayout });
-  latest.current = { paint, paintPlain, onLayout };
+  const latest = useRef({ paint, onLayout });
+  latest.current = { paint, onLayout };
   const [mode, setMode] = useState<'pending' | 'webgl' | 'none'>('pending');
 
   useImperativeHandle(ref, () => ({
     setBody: (id, body) => handle.current?.setBody(id, body),
-    repaint: () => handle.current?.repaint(),
+    repaint: only => handle.current?.repaint(only),
     scene: () => handle.current?.scene() ?? null,
   }), []);
 
@@ -78,9 +76,9 @@ export function GlassScene({ paint, paintPlain, hasReveal = false, onLayout, fal
       glass.render();
     };
     const invalidate = () => { frame ||= requestAnimationFrame(draw); };
-    const repaint = () => {
+    const repaint = (only?: 'base') => {
       if (!scene || disposed) return;
-      for (const revealed of hasReveal ? [false, true] : [false]) {
+      for (const revealed of hasReveal && !only ? [false, true] : [false]) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         latest.current.paint(ctx, scene, revealed);
         if (revealed) glass.setRevealed(page); else glass.setBase(page);
@@ -103,9 +101,6 @@ export function GlassScene({ paint, paintPlain, hasReveal = false, onLayout, fal
         rect: name => { const el = host.querySelector(`[data-anchor="${name}"]`); const r = el && measure(el); return r && r.width ? r : null; },
       };
       latest.current.onLayout?.(scene);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      latest.current.paintPlain(ctx, scene);
-      host.style.background = `url(${page.toDataURL('image/jpeg', 0.9)}) 0 0 / 100% 100%`;
       repaint();
       draw();
       setMode('webgl');
@@ -155,7 +150,7 @@ export function GlassScene({ paint, paintPlain, hasReveal = false, onLayout, fal
 
   return (
     <section ref={root} data-scene={mode} className={`group/scene relative isolate ${className}`} {...rest}>
-      <canvas ref={canvasRef} aria-hidden data-dissolve className="absolute inset-0 -z-10 size-full opacity-0 transition-opacity duration-500 group-data-[scene=webgl]/scene:opacity-100" />
+      <canvas ref={canvasRef} aria-hidden className="absolute inset-0 -z-10 size-full opacity-0 transition-opacity duration-500 group-data-[scene=webgl]/scene:opacity-100" />
       {children}
       {fallback && <div className="sr-only group-data-[scene=none]/scene:not-sr-only">{fallback}</div>}
     </section>

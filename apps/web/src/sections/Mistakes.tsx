@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle } from '@/components/icons';
 export function Mistakes() {
   return (
     <section data-testid="mistakes" className="shell py-24 lg:py-36">
-      <h2 data-dissolve className="text-heading max-w-[14em]">Small mistakes, repeated thousands of times.</h2>
+      <h2 className="text-heading max-w-[14em]">Small mistakes, repeated thousands of times.</h2>
       <div className="mt-12 grid gap-5 lg:mt-16 lg:grid-cols-12">
         <Scene wide tone="bg-[linear-gradient(135deg,#d9d2ff,#b9b0fb_55%,#a9c4ff)]" title="An old price" text="Storage was billed at $18.00 a pallet. The contract says $15.00."><PriceTags /></Scene>
         <Scene tone="bg-[linear-gradient(160deg,#cdebff,#8fd2fd)]" title="A wrong quantity" text="Twelve cartons were billed. The order needed nine."><Cartons /></Scene>
@@ -19,8 +19,8 @@ export function Mistakes() {
 function Scene({ wide = false, tone, title, text, children }: { wide?: boolean; tone: string; title: string; text: string; children: ReactNode }) {
   return (
     <article className={`flex flex-col overflow-hidden rounded-[28px] lg:h-[27rem] ${tone} ${wide ? 'lg:col-span-7 lg:flex-row-reverse' : 'lg:col-span-5'}`}>
-      <div aria-hidden data-dissolve className="relative h-[18rem] min-w-0 shrink-0 lg:h-auto lg:flex-1 lg:shrink">{children}</div>
-      <div data-dissolve className={`p-7 lg:p-8 ${wide ? 'lg:flex lg:w-[17.5rem] lg:flex-col lg:justify-end' : ''}`}>
+      <div aria-hidden className="relative h-[18rem] min-w-0 shrink-0 lg:h-auto lg:flex-1 lg:shrink">{children}</div>
+      <div className={`p-7 lg:p-8 ${wide ? 'lg:flex lg:w-[17.5rem] lg:flex-col lg:justify-end' : ''}`}>
         <h3 className="text-title">{title}</h3>
         <p className="mt-1.5 max-w-[30em]">{text}</p>
       </div>

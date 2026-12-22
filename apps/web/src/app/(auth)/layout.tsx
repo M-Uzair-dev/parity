@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/Logo';
-import { AuthArt } from '@/ui/AuthArt';
+import { AuthExample } from '@/ui/AuthExample';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -9,7 +9,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <Logo href="/" />
         <div className="m-auto w-full max-w-[25rem] py-12">{children}</div>
       </div>
-      <AuthArt />
+      <AuthExample />
     </main>
   );
 }

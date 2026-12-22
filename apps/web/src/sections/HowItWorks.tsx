@@ -28,19 +28,19 @@ export function HowItWorks() {
 
   return (
     <section id="how" className="shell py-20 lg:py-28">
-      <h2 data-dissolve className="text-heading max-w-[12em]">From contract to credit in four steps.</h2>
+      <h2 className="text-heading max-w-[12em]">From contract to credit in four steps.</h2>
       <div className="mt-12 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-20">
         <ol ref={list}>
           {STEPS.map(({ title, text, screen }, i) => (
             <li key={title} aria-current={step === i ? 'step' : undefined} className="group flex flex-col justify-center py-8 lg:min-h-[68vh] lg:py-0">
-              <div data-dissolve className="flex gap-5">
+              <div className="flex gap-5">
                 <span aria-hidden className="text-title w-7 shrink-0 tabular-nums transition-colors duration-300 lg:text-soft lg:group-aria-[current=step]:text-ink">{i + 1}</span>
                 <div>
                   <h3 className="text-title transition-colors duration-300 lg:text-soft lg:group-aria-[current=step]:text-ink">{title}</h3>
                   <p className="mt-2 max-w-[30em] text-soft">{text}</p>
                 </div>
               </div>
-              <div data-inline-screen aria-hidden className="mt-6 lg:hidden"><Stage><div data-dissolve className="grid place-items-center">{screen}</div></Stage></div>
+              <div data-inline-screen aria-hidden className="mt-6 lg:hidden"><Stage><div className="grid place-items-center">{screen}</div></Stage></div>
             </li>
           ))}
         </ol>
@@ -48,7 +48,7 @@ export function HowItWorks() {
           <div className="sticky top-[calc(50vh-17.5rem)]">
             <Stage className="h-[35rem]">
               {STEPS.map(({ screen }, i) => (
-                <div key={i} data-dissolve data-screen={i} data-on={step === i} className="absolute inset-0 grid place-items-center p-10 opacity-0 transition-[opacity,translate] duration-500 data-[on=false]:translate-y-5 data-[on=true]:opacity-100">{screen}</div>
+                <div key={i} data-screen={i} data-on={step === i} className="absolute inset-0 grid place-items-center p-10 opacity-0 transition-[opacity,translate] duration-500 data-[on=false]:translate-y-5 data-[on=true]:opacity-100">{screen}</div>
               ))}
             </Stage>
           </div>

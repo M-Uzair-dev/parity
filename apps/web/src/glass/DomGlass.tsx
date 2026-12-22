@@ -35,12 +35,13 @@ function lightLayer(width: number, height: number, radius: number): string {
 const TOO_LARGE = 1_600_000;
 
 /**
- * Clear glass over the live page. No blur: light and shade are drawn, and Chromium bends what is behind.
+ * Clear glass over the live page: light and shade are drawn, and Chromium bends what is behind.
  * `shine` swaps the drawn shading for bright white edges, for glass on a pale page.
+ * `frost` blurs what is behind and whitens it, for labels that sit over running text.
  * `still` skips the bending: use it on smooth colour, where bending costs time and shows nothing.
  * A pill unless `radius` is given. Cards bend all colours in one pass, because three slow scrolling down. `tint` adds a little white where text sits on it.
  */
-export function DomGlass({ className = '', radius, tint = false, still = false, shine = false, children }: { className?: string; radius?: number; tint?: boolean; still?: boolean; shine?: boolean; children: ReactNode }) {
+export function DomGlass({ className = '', radius, tint = false, still = false, shine = false, frost = false, children }: { className?: string; radius?: number; tint?: boolean; still?: boolean; shine?: boolean; frost?: boolean; children: ReactNode }) {
   const id = `glass-${useId().replace(/[^\w-]/g, '')}`;
   const root = useRef<HTMLDivElement>(null);
   const [glass, setGlass] = useState<{ width: number; height: number; light: string; map: DisplacementMap | null }>();
@@ -80,7 +81,7 @@ export function DomGlass({ className = '', radius, tint = false, still = false, 
           </filter>
         </svg>
       )}
-      <div aria-hidden data-bending={map ? '' : undefined} data-still={still ? '' : undefined} className={`absolute inset-0 rounded-[inherit] ${tint ? 'tint' : ''}`} style={map ? { backdropFilter: `url(#${id})` } : undefined} />
+      <div aria-hidden data-bending={map ? '' : undefined} data-still={still ? '' : undefined} className={`absolute inset-0 rounded-[inherit] ${frost ? 'frost' : tint ? 'tint' : ''}`} style={map ? { backdropFilter: `${frost ? 'blur(7px) ' : ''}url(#${id})` } : undefined} />
       {shine ? <div aria-hidden className="shine" /> : <div aria-hidden className="pointer-events-none absolute" style={{ inset: -MARGIN, background: glass?.light ? `url(${glass.light}) 0 0 / 100% 100%` : undefined }} />}
       <div className="relative">{children}</div>
     </div>

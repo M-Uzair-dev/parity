@@ -39,14 +39,14 @@ export function Evidence() {
   return (
     <section id="evidence" className="py-20 lg:py-28">
       <div className="shell">
-        <div data-dissolve>
+        <div>
           <h2 className="text-heading">Change a number. See the proof.</h2>
           <p className="text-lead mt-4 max-w-[32em] text-soft">This sample bill is checked in your browser as you type. Try correcting a price, or make one worse.</p>
         </div>
 
         <div className="mt-12 grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
           <div className="rounded-[28px] bg-paper p-4 shadow-[0_40px_80px_-50px_rgb(60_60_140/0.5)] sm:p-7">
-            <div data-dissolve>
+            <div>
               <div className="flex flex-wrap items-end justify-between gap-4 px-2">
                 <div data-testid="evidence-total" aria-live="polite">
                   <p className="text-sm text-soft">Overcharged on {overs} of {lines.length} lines</p>
@@ -95,7 +95,7 @@ function Proof({ line, finding }: { line: BillLine; finding: Finding | undefined
 
   return (
     <div data-testid="proof" className="rounded-[28px] bg-[radial-gradient(100%_70%_at_100%_0%,#a7dcfd,transparent_70%),radial-gradient(90%_60%_at_0%_10%,#cbc2ff,transparent_70%)] bg-[#e3eafb] p-5 sm:p-7 lg:sticky lg:top-8">
-      <div data-dissolve>
+      <div>
         <p className={`flex items-center gap-2.5 font-semibold ${{ over: 'text-[#a3101d]', under: 'text-[#134e80]', match: 'text-[#0f5c38]', review: 'text-[#6d4700]' }[status]}`}>
           {status === 'match' ? <CheckCircle className="size-5.5" /> : <AlertCircle className="size-5.5" />}{heading}
         </p>

@@ -10,65 +10,30 @@ test('links reach their sections', async ({ page }) => {
   }
 });
 
-test('the bar bends the page behind it, and stays clear in the middle', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'bending live content is a Chromium feature');
-  await page.goto('/');
-  await page.waitForSelector('nav [data-bending]');
-  await page.addStyleTag({ content: `
-    main, footer { visibility: hidden !important }
-    body { background: repeating-linear-gradient(90deg, #17122b 0 8px, #fff 8px 16px) fixed !important }
-    nav a { visibility: hidden !important }` });
-  const box = (await page.locator('nav').boundingBox())!;
-  const clip = { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) };
-  const withBar = (await page.screenshot({ clip })).toString('base64');
-  await page.addStyleTag({ content: 'nav { display: none !important }' });
-  const without = (await page.screenshot({ clip })).toString('base64');
-
-  const change = await page.evaluate(async ([a, b]) => {
-    const load = async (d: string) => {
-      const img = new Image(); img.src = `data:image/png;base64,${d}`; await img.decode();
-      const c = new OffscreenCanvas(img.width, img.height).getContext('2d')!; c.drawImage(img, 0, 0);
-      return c.getImageData(0, 0, img.width, img.height);
-    };
-    const [p, q] = await Promise.all([load(a!), load(b!)]);
-    const mean = (x0: number, x1: number, y0: number, y1: number) => {
-      let sum = 0, n = 0;
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++, n++) { const i = (y * p.width + x) * 4; sum += Math.abs(p.data[i]! - q.data[i]!) / 255; }
-      return sum / n;
-    };
-    const midY = p.height >> 1, midX = p.width >> 1;
-    return { edge: mean(4, 18, midY - 10, midY + 10), middle: mean(midX - 40, midX + 40, midY - 1, midY + 1) };
-  }, [withBar, without]);
-  expect(change.edge).toBeGreaterThan(0.15);
-  expect(change.middle).toBeLessThan(0.03);
-});
-
-test('no running text sits behind a label', async ({ page }) => {
-  test.setTimeout(30_000);
+test('the labels stay readable over anything on the page', async ({ page }) => {
+  test.setTimeout(40_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.waitForLoadState('networkidle');
-  const height = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  const clashes: string[] = [];
-  for (let i = 0; i <= 20; i++) {
-    await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), (height * i) / 20);
-    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    clashes.push(...await page.evaluate(() => {
-      const bar = document.querySelector('nav[aria-label="Main"]')!.getBoundingClientRect();
-      const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
-      const found: string[] = [];
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        if (!n.textContent!.trim()) continue;
-        const el = n.parentElement!;
-        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest('.sr-only, [data-scene="webgl"] [data-testid="bill-fallback"]')) continue;
-        const range = document.createRange(); range.selectNodeContents(n);
-        const hit = [...range.getClientRects()].some(r => r.right > bar.left + 20 && r.left < bar.right - 20 && r.bottom > bar.top + 12 && r.top < bar.bottom - 12);
-        if (!hit) continue;
-        let masked = false;
-        for (let p: Element | null = el; p; p = p.parentElement) if (getComputedStyle(p).maskImage.includes('gradient')) masked = true;
-        if (!masked) found.push(n.textContent!.trim().slice(0, 40));
-      }
-      return found;
-    }));
+  await page.addStyleTag({ content: 'nav[aria-label="Main"] a { opacity: 0 }' });
+  const box = (await page.locator('nav[aria-label="Main"] ul').boundingBox())!, height = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  const clip = { x: box.x + 14, y: box.y + box.height / 2 - 12, width: box.width - 28, height: 24 };
+  let worst = 21, at = 0;
+  for (let i = 0; i <= 24; i++) {
+    const top = (height * i) / 24;
+    await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), top);
+    await page.waitForTimeout(60);
+    const shot = (await page.screenshot({ clip })).toString('base64');
+    // the darkest spot a letter could sit on, against the ink colour of the labels
+    const contrast = await page.evaluate(async data => {
+      const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')!; c.drawImage(img, 0, 0);
+      const d = c.getImageData(0, 0, img.width, img.height).data, part = (v: number) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      let darkest = 1;
+      for (let k = 0; k < d.length; k += 4) darkest = Math.min(darkest, 0.2126 * part(d[k]!) + 0.7152 * part(d[k + 1]!) + 0.0722 * part(d[k + 2]!));
+      return (darkest + 0.05) / (0.2126 * part(23) + 0.7152 * part(18) + 0.0722 * part(43) + 0.05);
+    }, shot);
+    if (contrast < worst) { worst = contrast; at = top; }
   }
-  expect([...new Set(clashes)]).toEqual([]);
+  expect(worst, `lowest contrast, at ${Math.round(at)}px`).toBeGreaterThan(4.5);
 });

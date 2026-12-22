@@ -10,8 +10,8 @@ const QUESTIONS = [
 export function Questions() {
   return (
     <section id="questions" className="shell grid gap-10 py-20 lg:grid-cols-[4fr_8fr] lg:gap-16 lg:py-28">
-      <h2 data-dissolve className="text-heading">Questions</h2>
-      <div data-dissolve className="border-t border-[#cfd6e4]">
+      <h2 className="text-heading">Questions</h2>
+      <div className="border-t border-[#cfd6e4]">
         {QUESTIONS.map(([q, a]) => (
           <details key={q} className="group border-b border-[#cfd6e4]">
             <summary className="text-title flex cursor-pointer list-none items-center justify-between gap-6 py-6 [&::-webkit-details-marker]:hidden">

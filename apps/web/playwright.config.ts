@@ -7,7 +7,7 @@ export default defineConfig({
   timeout: 12_000,
   expect: { timeout: 4_000 },
   reporter: 'line',
-  use: { baseURL: 'http://localhost:3100', viewport: { width: 1440, height: 900 } },
+  use: { baseURL: process.env.PARITY_URL ?? 'http://localhost:3100', viewport: { width: 1440, height: 900 } },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },

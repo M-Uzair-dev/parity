@@ -50,6 +50,11 @@
   .pearl[data-tone='match'] { background: linear-gradient(150deg, #fff 0%, #f1fbf5 50%, #ddf4e7 100%); border-color: #b5e3c8; }
   .pearl[data-tone='review'] { background: linear-gradient(150deg, #fff 0%, #fffaf0 50%, #ffefcb 100%); border-color: #f5d68d; }
 
+  /* The words of the hero rise into place, line after line. */
+  .arrive { animation: arrive 0.9s cubic-bezier(0.16, 1, 0.3, 1) var(--wait, 0ms) backwards; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(0.42em); } }
+  @media (prefers-reduced-motion: reduce) { .arrive { animation: none; } }
+
   /* App controls */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; min-height: 2.875rem; padding: 0.35rem 1.35rem; border-radius: 999px; font-size: 1rem; font-weight: 500; line-height: 1.2; white-space: nowrap; border: 1px solid #c9d0de; background: #fff; transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.2s, scale 0.15s; }
   .btn:active:not(:disabled) { scale: 0.97; }
@@ -66,6 +71,7 @@
   /* A little white in the glass, so text on it stays easy to read. More where the browser cannot bend. */
   .tint { background: rgb(255 255 255 / 0.62); transition: background-color 0.15s; }
   .tint:is([data-bending], [data-still]) { background: rgb(255 255 255 / 0.36); }
+  .frost { background: rgb(250 250 255 / 0.62); backdrop-filter: blur(9px); }
   a:hover > [data-glass] > .tint:nth-child(n) { background: rgb(255 255 255 / 0.6); }
   @media (prefers-reduced-transparency: reduce) { .tint:nth-child(n) { background: rgb(255 255 255 / 0.94); } }
   /* Light on clear glass: a bright rim, a glow just inside it, a reflection across the corner and a soft lilac shadow. */
