@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { displacementMap, type DisplacementMap } from './displacement-map';
 import type { Body } from './optics';
 import { GlassRenderer } from './renderer';
@@ -31,28 +31,19 @@ function lightLayer(width: number, height: number, radius: number): string {
   return url;
 }
 
-/** Past the corners a card's light no longer changes, so one small drawing is stretched over any size. */
-function light(width: number, height: number, radius: number): CSSProperties {
-  const corner = Math.max(radius, SHAPE.bezel) + 24, small = corner * 2 + 2, wide = width > small && height > small;
-  const [w, h] = wide ? [small, small] : [width, height], url = keep(`light ${w} ${h} ${radius}`, () => lightLayer(w, h, radius));
-  if (!url) return {};
-  if (!wide) return { background: `url(${url}) 0 0 / 100% 100%` };
-  const edge = corner + MARGIN;
-  return { borderStyle: 'solid', borderWidth: edge, borderImage: `url(${url}) ${(edge / (small + MARGIN * 2)) * 100}% fill / ${edge}px stretch` };
-}
-
 /** Bending a very large area slows scrolling down. */
 const TOO_LARGE = 1_600_000;
 
 /**
  * Clear glass over the live page. No blur: light and shade are drawn, and Chromium bends what is behind.
+ * `shine` swaps the drawn shading for bright white edges, for glass on a pale page.
  * `still` skips the bending: use it on smooth colour, where bending costs time and shows nothing.
  * A pill unless `radius` is given. Cards bend all colours in one pass, because three slow scrolling down. `tint` adds a little white where text sits on it.
  */
-export function DomGlass({ className = '', radius, tint = false, still = false, children }: { className?: string; radius?: number; tint?: boolean; still?: boolean; children: ReactNode }) {
+export function DomGlass({ className = '', radius, tint = false, still = false, shine = false, children }: { className?: string; radius?: number; tint?: boolean; still?: boolean; shine?: boolean; children: ReactNode }) {
   const id = `glass-${useId().replace(/[^\w-]/g, '')}`;
   const root = useRef<HTMLDivElement>(null);
-  const [glass, setGlass] = useState<{ width: number; height: number; light: CSSProperties; map: DisplacementMap | null }>();
+  const [glass, setGlass] = useState<{ width: number; height: number; light: string; map: DisplacementMap | null }>();
 
   useEffect(() => {
     const el = root.current!;
@@ -60,12 +51,12 @@ export function DomGlass({ className = '', radius, tint = false, still = false, 
       const width = Math.round(el.offsetWidth), height = Math.round(el.offsetHeight);
       if (!width || !height) return;
       const r = Math.min(radius ?? Infinity, width / 2, height / 2);
-      setGlass({ width, height, light: light(width, height, r), map: !still && canBend() && width * height < TOO_LARGE ? keep(`map ${width} ${height} ${r}`, () => displacementMap(width, height, SHAPE, r)) : null });
+      setGlass({ width, height, light: shine ? '' : keep(`light ${width} ${height} ${r}`, () => lightLayer(width, height, r)), map: !still && canBend() && width * height < TOO_LARGE ? keep(`map ${width} ${height} ${r}`, () => displacementMap(width, height, SHAPE, r)) : null });
     };
     const watch = new ResizeObserver(build);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [radius, still]);
+  }, [radius, still, shine]);
 
   const { map } = glass ?? {};
   const channel = (name: string, strength: number, matrix: string) => [
@@ -90,7 +81,7 @@ export function DomGlass({ className = '', radius, tint = false, still = false, 
         </svg>
       )}
       <div aria-hidden data-bending={map ? '' : undefined} data-still={still ? '' : undefined} className={`absolute inset-0 rounded-[inherit] ${tint ? 'tint' : ''}`} style={map ? { backdropFilter: `url(#${id})` } : undefined} />
-      <div aria-hidden className="pointer-events-none absolute" style={{ inset: -MARGIN, ...glass?.light }} />
+      {shine ? <div aria-hidden className="shine" /> : <div aria-hidden className="pointer-events-none absolute" style={{ inset: -MARGIN, background: glass?.light ? `url(${glass.light}) 0 0 / 100% 100%` : undefined }} />}
       <div className="relative">{children}</div>
     </div>
   );

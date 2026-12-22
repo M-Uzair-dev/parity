@@ -82,7 +82,7 @@ function Lines({ bill }: { bill: BillDetail }) {
     <section className="mt-9 grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
       <div className="min-w-0">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <DomGlass tint radius={28}><div role="group" aria-label="Show" className="flex flex-wrap gap-1 p-1.5">{tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setPage(0); }} className="h-10 rounded-full px-4 text-[15px] font-medium hover:bg-white/50 aria-pressed:bg-ink aria-pressed:text-white">{label}</button>)}</div></DomGlass>
+          <DomGlass shine tint radius={28}><div role="group" aria-label="Show" className="flex flex-wrap gap-1 p-1.5">{tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setPage(0); }} className="h-10 rounded-full px-4 text-[15px] font-medium hover:bg-white/50 aria-pressed:bg-ink aria-pressed:text-white">{label}</button>)}</div></DomGlass>
           <label className="relative"><span className="sr-only">Search lines</span><Search className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-soft" /><input type="search" value={typed} onChange={e => setTyped(e.target.value)} placeholder="Label or order" className="field min-h-10! w-44 py-1! pl-10! text-[15px]!" /></label>
         </div>
         <div className="panel p-3 sm:p-5">

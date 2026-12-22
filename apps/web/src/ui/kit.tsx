@@ -20,13 +20,13 @@ export function Heading({ title, lead, back, children }: { title: ReactNode; lea
 }
 
 /** A glass card. For summaries and short lists; long tables and forms stay on paper. */
-export const Glass = ({ className = '', radius = 28, still, children }: { className?: string; radius?: number; still?: boolean; children: ReactNode }) => <DomGlass tint radius={radius} still={still} className="min-w-0"><div className={className}>{children}</div></DomGlass>;
+export const Glass = ({ className = '', radius = 28, still, children }: { className?: string; radius?: number; still?: boolean; children: ReactNode }) => <DomGlass shine tint radius={radius} still={still} className="min-w-0"><div className={className}>{children}</div></DomGlass>;
 
 /** A glass button. The button or link inside brings the `btn btn-clear` classes. */
-export const Clear = ({ children }: { children: ReactNode }) => <DomGlass tint className="w-fit">{children}</DomGlass>;
+export const Clear = ({ children }: { children: ReactNode }) => <DomGlass shine tint className="w-fit">{children}</DomGlass>;
 
 /** A glass tray that stays at the bottom of the window while the list moves behind it. On phones it ends the page. */
-export const Tray = ({ children }: { children: ReactNode }) => <div className="z-20 mx-auto sm:sticky sm:bottom-4 mt-2 w-fit max-w-full"><DomGlass radius={36}><div className="flex flex-wrap items-center gap-2.5 p-3">{children}</div></DomGlass></div>;
+export const Tray = ({ children }: { children: ReactNode }) => <div className="z-20 mx-auto sm:sticky sm:bottom-4 mt-2 w-fit max-w-full"><DomGlass shine radius={36}><div className="flex flex-wrap items-center gap-2.5 p-3">{children}</div></DomGlass></div>;
 
 const TONES: Record<Tone, string> = { calm: 'bg-[#e6e9f8] text-[#3b3572]', todo: 'bg-review-wash text-[#6d4700]', over: 'bg-over-wash text-[#a3101d]', good: 'bg-match-wash text-[#0f5c38]' };
 export const Tag = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`inline-block rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap ${TONES[tone]}`}>{children}</span>;

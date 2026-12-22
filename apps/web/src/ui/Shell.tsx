@@ -35,7 +35,7 @@ export function Shell({ user, children }: { user: User; children: ReactNode }) {
         <header className="shell flex flex-wrap items-center justify-between gap-y-5 pt-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
           <Link href="/app" aria-label="Parity, overview" className="inline-flex items-center gap-2.5 justify-self-start rounded-lg"><svg viewBox="358 323 541 596" className="h-8 w-auto" fill="currentColor" fillRule="evenodd" aria-hidden><path d={MARK} /></svg><span className="text-[1.4rem] font-semibold tracking-tight">Parity</span></Link>
           <nav aria-label="App" className="max-lg:order-last max-lg:w-full">
-            <DomGlass className="mx-auto w-fit">
+            <DomGlass shine className="mx-auto w-fit">
               <ul className="flex h-14 items-center px-2 sm:px-3">
                 {LINKS.map(({ href, label, Icon }) => {
                   const on = href === '/app' ? path === href : path.startsWith(href);
@@ -44,7 +44,7 @@ export function Shell({ user, children }: { user: User; children: ReactNode }) {
               </ul>
             </DomGlass>
           </nav>
-          <DomGlass tint className="justify-self-end"><div className="flex h-11 items-center gap-4 px-5 text-[15px]">
+          <DomGlass shine tint className="justify-self-end"><div className="flex h-11 items-center gap-4 px-5 text-[15px]">
             {user.isGuest ? <Link href="/sign-up" className="link font-medium">Save your work</Link> : <span className="max-w-40 truncate font-medium max-sm:hidden">{user.name}</span>}
             <button type="button" onClick={leave} className="link">Sign out</button>
           </div></DomGlass>

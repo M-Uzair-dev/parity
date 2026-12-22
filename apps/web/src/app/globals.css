@@ -67,6 +67,10 @@
   .tint:is([data-bending], [data-still]) { background: rgb(255 255 255 / 0.36); }
   a:hover > [data-glass] > .tint:nth-child(n) { background: rgb(255 255 255 / 0.6); }
   @media (prefers-reduced-transparency: reduce) { .tint:nth-child(n) { background: rgb(255 255 255 / 0.94); } }
+  /* Light on clear glass: a bright rim, a glow just inside it, a reflection across the corner and a soft lilac shadow. */
+  .shine { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(118deg, rgb(255 255 255 / 0.75), transparent 22%, transparent 80%, rgb(255 255 255 / 0.5));
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.75), inset 0 0 14px 2px rgb(255 255 255 / 0.75), 0 0 0 1px rgb(134 124 226 / 0.13), 0 2px 5px rgb(104 98 200 / 0.07), 0 18px 36px -16px rgb(104 98 200 / 0.32); }
+  .shine::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; background: linear-gradient(118deg, #fff, rgb(255 255 255 / 0.5) 26%, rgb(182 172 255 / 0.55) 48%, rgb(150 214 255 / 0.6) 66%, #fff 86%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
   .btn-clear { border-color: transparent; background: transparent; }
   .btn-clear:hover { background: rgb(255 255 255 / 0.35); }
   .link { text-decoration: underline; text-decoration-color: rgb(23 18 43 / 0.3); text-underline-offset: 5px; }
