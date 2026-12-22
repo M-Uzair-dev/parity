@@ -5,6 +5,7 @@ import { formatRate, type Terms } from '@parity/pricing';
 import { api, useAction, type RuleRow } from '@/lib/api';
 import { clause } from '@/lib/words';
 import { Dialog, Field, Problem } from '@/ui/kit';
+import { toast } from '@/ui/motion';
 
 const TYPES: Record<Terms['type'], string> = { per_unit: 'Price for each unit', first_plus_additional: 'First item, then each extra item', flat: 'One fixed fee', tiered: 'Price depends on volume', percentage: 'Percentage of other charges', minimum: 'Monthly minimum' };
 type Form = { name: string; type: Terms['type']; price: string; additionalPrice: string; unit: string; percent: string; tiers: { upTo: string; price: string }[]; tierMode: 'marginal' | 'all_units'; appliesTo: string[]; effectiveFrom: string; effectiveTo: string };
@@ -27,7 +28,7 @@ function start(rule: RuleRow | null): Form {
 
 export function RuleDialog({ contract, rule, rules, onClose }: { contract: string; rule: RuleRow | 'new' | null; rules: RuleRow[]; onClose: () => void }) {
   const current = rule === 'new' ? null : rule, [form, setForm] = useState(() => start(current));
-  const save = useAction((body: unknown) => (current ? api('PUT', `/contracts/${contract}/rules/${current.id}`, body) : api('POST', `/contracts/${contract}/rules`, body)), onClose);
+  const save = useAction((body: unknown) => (current ? api('PUT', `/contracts/${contract}/rules/${current.id}`, body) : api('POST', `/contracts/${contract}/rules`, body)), () => { toast(current ? 'Price saved' : 'Price added'); onClose(); });
   useEffect(() => { if (rule) { setForm(start(rule === 'new' ? null : rule)); save.reset(); } }, [rule]); // eslint-disable-line
   const set = (change: Partial<Form>) => setForm(f => ({ ...f, ...change }));
   const money = (label: string, key: 'price' | 'additionalPrice') => <Field label={label}>{id => <span className="relative block"><span aria-hidden className="absolute inset-y-0 left-3.5 grid place-items-center text-soft">$</span><input id={id} inputMode="decimal" autoComplete="off" className="field pl-7!" value={form[key]} onChange={e => set({ [key]: e.target.value })} /></span>}</Field>;

@@ -9,15 +9,16 @@ import { api, useAction, useLoad, type ContractDetail, type RuleRow } from '@/li
 import { SAMPLE, sampleFile } from '@/lib/samples';
 import { clause, count, day } from '@/lib/words';
 import { Clear, Confirm, Dialog, FileBox, Glass, Heading, Loading, Problem, Tag, Tray, Working } from '@/ui/kit';
+import { toast } from '@/ui/motion';
 import { RuleDialog } from './RuleDialog';
 
 export function Contract() {
   const { id } = useParams<{ id: string }>(), router = useRouter();
   const { data, error } = useLoad<ContractDetail>(`/contracts/${id}`, c => c.status === 'reading');
   const [editing, setEditing] = useState<RuleRow | 'new' | null>(null), [asking, setAsking] = useState<'delete' | 'change' | null>(null);
-  const confirm = useAction(() => api('POST', `/contracts/${id}/confirm`));
+  const confirm = useAction(() => api('POST', `/contracts/${id}/confirm`), () => toast('Prices confirmed. You can check bills now.'));
   const retry = useAction(() => api('POST', `/contracts/${id}/retry`));
-  const remove = useAction(() => api('DELETE', `/contracts/${id}`), () => router.push('/app/contracts'));
+  const remove = useAction(() => api('DELETE', `/contracts/${id}`), () => { toast('Contract deleted'); router.push('/app/contracts'); });
   if (!data) return <Loading error={error} />;
 
   const { rules, status } = data, open = rules.filter(r => r.status === 'needs_answer'), unclear = rules.filter(r => r.status === 'unsupported'), ready = rules.filter(r => r.status === 'ready');
@@ -39,8 +40,8 @@ export function Contract() {
       <div className="grid gap-6">
         {failedChange && <Problem>The last price change could not be read, so nothing was changed. {failedChange}</Problem>}
         {open.length > 0 && <section className="rounded-[28px] bg-[radial-gradient(80%_120%_at_100%_0%,#a7dcfd,transparent_70%),radial-gradient(70%_120%_at_0%_0%,#cbc2ff,transparent_70%)] bg-[#e3eafb] p-5 sm:p-8"><h2 className="text-title">{open.length === 1 ? 'One clause can be read in two ways' : `${open.length} clauses can be read in different ways`}</h2><div className="mt-5 grid gap-4">{open.map(r => <Question key={r.id} contract={id} rule={r} />)}</div></section>}
-        {ready.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Prices</h2><ul className="mt-3 divide-y divide-line">{ready.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
-        {unclear.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Not checked</h2><p className="mt-1 px-2 text-soft">These clauses have no fixed price, so charges under them are marked for you to look at.</p><ul className="mt-3 divide-y divide-line">{unclear.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
+        {ready.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Prices</h2><ul className="enter mt-3 divide-y divide-line [--after:80ms]">{ready.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
+        {unclear.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Not checked</h2><p className="mt-1 px-2 text-soft">These clauses have no fixed price, so charges under them are marked for you to look at.</p><ul className="enter mt-3 divide-y divide-line [--after:80ms]">{unclear.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
         {reviewing && open.length > 0 && <p className="text-center text-[15px] text-[#3f395c]">Answer the open {open.length === 1 ? 'question' : 'questions'} before you confirm.</p>}
         <Tray>
           {reviewing && <button type="button" className="btn btn-ink" disabled={open.length > 0 || confirm.isPending || !ready.length} onClick={() => confirm.mutate()}>Confirm {count(ready.length, 'price')}</button>}
@@ -61,7 +62,7 @@ const Clause = ({ contract, rule }: { contract: string; rule: RuleRow }) => rule
   : <p className="text-[15px] text-soft">Added by you</p>;
 
 function RuleItem({ contract, rule, onEdit }: { contract: string; rule: RuleRow; onEdit: () => void }) {
-  const remove = useAction(() => api('DELETE', `/contracts/${contract}/rules/${rule.id}`)), [asking, setAsking] = useState(false);
+  const remove = useAction(() => api('DELETE', `/contracts/${contract}/rules/${rule.id}`), () => toast(`${rule.name} removed`)), [asking, setAsking] = useState(false);
   const dates = [rule.effectiveFrom && `from ${day(rule.effectiveFrom)}`, rule.effectiveTo && `until ${day(rule.effectiveTo)}`].filter(Boolean).join(' ');
   return (
     <li className="grid gap-x-10 gap-y-2 px-2 py-5 lg:grid-cols-[5fr_6fr_auto]">
@@ -71,14 +72,14 @@ function RuleItem({ contract, rule, onEdit }: { contract: string; rule: RuleRow;
         {(dates || rule.edited || (rule.answer && rule.terms)) && <p className="mt-1.5 flex flex-wrap gap-2">{dates && <Tag tone="calm">{dates[0]!.toUpperCase() + dates.slice(1)}</Tag>}{rule.edited && <Tag tone="calm">Edited by you</Tag>}{rule.answer && rule.terms && <Tag tone="calm">Your answer</Tag>}</p>}
       </div>
       <Clause contract={contract} rule={rule} />
-      <div className="-my-1 flex gap-1"><button type="button" aria-label={`Edit ${rule.name}`} onClick={onEdit} className="grid size-11 place-items-center rounded-full hover:bg-mist"><Pencil className="size-5" /></button><button type="button" aria-label={`Remove ${rule.name}`} onClick={() => setAsking(true)} className="grid size-11 place-items-center rounded-full hover:bg-mist"><Trash className="size-5" /></button></div>
+      <div className="-my-1 flex gap-1"><button type="button" aria-label={`Edit ${rule.name}`} onClick={onEdit} className="tap grid size-11 place-items-center rounded-full hover:bg-mist"><Pencil className="size-5" /></button><button type="button" aria-label={`Remove ${rule.name}`} onClick={() => setAsking(true)} className="tap grid size-11 place-items-center rounded-full hover:bg-mist"><Trash className="size-5" /></button></div>
       <Confirm open={asking} title={`Remove ${rule.name}?`} action="Remove" busy={remove.isPending} error={remove.error?.message} onClose={() => setAsking(false)} onYes={() => remove.mutate()}>Charges for this service will be marked as not in the contract.</Confirm>
     </li>
   );
 }
 
 function Question({ contract, rule }: { contract: string; rule: RuleRow }) {
-  const answer = useAction((option: number | null) => api('POST', `/contracts/${contract}/rules/${rule.id}/answer`, { option })), { question } = rule;
+  const answer = useAction((option: number | null) => api('POST', `/contracts/${contract}/rules/${rule.id}/answer`, { option }), () => toast('Answer saved')), { question } = rule;
   if (!question) return null;
   return (
     <article><Glass still radius={24} className="p-5 sm:p-6">

@@ -15,7 +15,7 @@ export const viewport: Viewport = { themeColor: '#f1f5f8' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${grotesk.variable} ${print.variable}`}>
+    <html data-scroll-behavior="smooth" lang="en" className={`${grotesk.variable} ${print.variable}`}>
       <body>{children}</body>
     </html>
   );

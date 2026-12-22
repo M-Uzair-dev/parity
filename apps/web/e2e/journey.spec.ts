@@ -9,7 +9,8 @@ test.describe.configure({ mode: 'default' });
 
 /** Each finished screen is checked for accessibility, sideways scrolling and, when SHOTS is set, photographed. */
 async function look(page: Page, name: string) {
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(a => Number(a.effect?.getComputedTiming().endTime) < 2000).map(a => a.finished.catch(() => undefined))));
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect.soft(violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target).join(' | ')}`), name).toEqual([]);

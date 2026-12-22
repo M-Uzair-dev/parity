@@ -22,7 +22,7 @@ function ColumnPicker<S extends Spec>({ title, spec, sheet, onChange }: { title:
     onChange({ ...sheet, columns: (use ? { ...rest, [use]: name } : rest) as Columns<S> });
   };
   return (
-    <section aria-label={title} className="rounded-[20px] bg-mist p-4 sm:p-5">
+    <section aria-label={title} className="swap rounded-[20px] bg-mist p-4 sm:p-5">
       <h3 className="font-medium">{title}: {missing.length ? <span className="text-[#a3101d]">choose the {missing.join(' and ').toLowerCase()}</span> : <span className="font-normal text-soft">all needed columns found</span>}</h3>
       <p className="mt-0.5 text-[15px] text-soft">These are the first rows of your file. Above each column, choose what it is.</p>
       <div data-scrolls className="mt-4 overflow-x-auto rounded-xl border border-line bg-paper">

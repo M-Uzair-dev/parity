@@ -10,10 +10,10 @@ export function BillTable({ bills }: { bills: (BillRow | Dashboard['bills'][numb
   return (
     <table className="w-full text-left">
       <thead className="text-sm text-soft"><tr><th scope="col" className="px-3 py-2 font-normal">Bill</th><th scope="col" className="px-3 py-2 text-right font-normal max-sm:hidden">Billed</th><th scope="col" className="px-3 py-2 text-right font-normal">Overcharged</th><th scope="col" className="px-3 py-2 text-right font-normal max-sm:hidden">Status</th></tr></thead>
-      <tbody>{bills.map(b => {
+      <tbody className="enter [--after:80ms]">{bills.map(b => {
         const [label, tone] = b.dispute ? DISPUTE[b.dispute.status] : BILL[b.status], done = b.status === 'ready';
         return (
-          <tr key={b.id} className="relative border-t border-line hover:bg-mist">
+          <tr key={b.id} className="relative border-t border-line transition-colors hover:bg-mist">
             <td className="px-3 py-4"><Link href={`/app/bills/${b.id}`} className="font-medium after:absolute after:inset-0">{b.number}</Link><span className="block text-[15px] text-soft">{b.vendor.name}, {day(b.date)}</span></td>
             <td className="amount px-3 py-4 text-right text-sm max-sm:hidden">{formatMoney(b.billed)}</td>
             <td className={`amount px-3 py-4 text-right text-sm ${done && b.overcharged ? 'font-medium text-over' : 'text-soft'}`}>{done ? (b.overcharged ? formatMoney(b.overcharged) : 'None') : ''}</td>

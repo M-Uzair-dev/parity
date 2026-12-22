@@ -17,6 +17,10 @@ test('signing up, out and back in', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Start with your warehouse contract' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Stay signed in' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/$/);
   expect((await page.request.get('/api/auth/me')).status()).toBe(401);
   await page.goto('/sign-in');

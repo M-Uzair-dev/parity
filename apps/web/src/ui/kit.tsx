@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle, Close, FileText, Upload } from '@/components/icons';
 import { DomGlass } from '@/glass/DomGlass';
 import type { Tone } from '@/lib/words';
@@ -31,14 +31,14 @@ export const Tray = ({ children }: { children: ReactNode }) => <div className="z
 const TONES: Record<Tone, string> = { calm: 'bg-[#e6e9f8] text-[#3b3572]', todo: 'bg-review-wash text-[#6d4700]', over: 'bg-over-wash text-[#a3101d]', good: 'bg-match-wash text-[#0f5c38]' };
 export const Tag = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`inline-block rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap ${TONES[tone]}`}>{children}</span>;
 
-export const Problem = ({ children }: { children: ReactNode }) => (children ? <p role="alert" className="flex items-start gap-2.5 rounded-2xl bg-over-wash px-4 py-3 text-[15px] text-[#8d0f1a]"><AlertCircle className="mt-0.5 size-5 shrink-0" /><span>{children}</span></p> : null);
+export const Problem = ({ children }: { children: ReactNode }) => (children ? <p role="alert" className="swap flex items-start gap-2.5 rounded-2xl bg-over-wash px-4 py-3 text-[15px] text-[#8d0f1a]"><AlertCircle className="mt-0.5 size-5 shrink-0" /><span>{children}</span></p> : null);
 
 export function Working({ title, children }: { title: string; children?: ReactNode }) {
   return <div role="status"><Glass className="p-8 sm:p-12"><h2 className="text-title">{title}</h2>{children && <p className="mt-2 max-w-[38em] text-soft">{children}</p>}<div className="working mt-7 max-w-md" /></Glass></div>;
 }
 
 export function Loading({ error }: { error?: Error | null }) {
-  return error ? <div className="pt-14"><Problem>{error.message}</Problem></div> : <div role="status" aria-label="Loading" className="pt-24"><div className="working mx-auto w-40" /></div>;
+  return error ? <div className="pt-14"><Problem>{error.message}</Problem></div> : <div role="status" aria-label="Loading" className="late pt-24"><div className="working mx-auto w-40" /></div>;
 }
 
 export function Empty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
@@ -56,24 +56,33 @@ export function FileBox({ label, hint, accept, file, onFile, optional = false }:
   return (
     <div onDragOver={e => { e.preventDefault(); e.currentTarget.dataset.over = ''; }} onDragLeave={e => { delete e.currentTarget.dataset.over; }}
       onDrop={e => { e.preventDefault(); delete e.currentTarget.dataset.over; const f = e.dataTransfer.files[0]; if (f) onFile(f); }}
-      className="relative flex min-h-28 items-center gap-4 rounded-[20px] border-[1.5px] border-dashed border-[#8f8bb0] bg-[#f7f8fd] p-5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 data-over:border-ink data-over:bg-[#ece9ff]">
-      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-paper shadow-[0_6px_16px_-6px_rgb(70_70_150/0.35)]">{file ? <FileText className="size-6" /> : <Upload className="size-6" />}</span>
+      className="relative flex min-h-28 items-center gap-4 rounded-[20px] border-[1.5px] border-dashed border-[#8f8bb0] bg-[#f7f8fd] group p-5 transition-[background-color,border-color,scale] duration-200 hover:border-[#6f69a3] hover:bg-[#f2f3fd] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 data-over:scale-[1.012] data-over:border-ink data-over:bg-[#ece9ff]">
+      <span key={file ? file.name : ''} className={`${file ? 'pop' : 'transition-transform duration-200 group-hover:-translate-y-0.5'} grid size-12 shrink-0 place-items-center rounded-full bg-paper shadow-[0_6px_16px_-6px_rgb(70_70_150/0.35)]`}>{file ? <FileText className="size-6" /> : <Upload className="size-6" />}</span>
       <div className="min-w-0 flex-1">
         <label htmlFor={id} className="font-medium after:absolute after:inset-0 after:cursor-pointer">{label}{optional && <span className="font-normal text-soft"> (optional)</span>}</label>
         <p className="truncate text-[15px] text-soft">{file ? file.name : hint}</p>
       </div>
       <input ref={input} id={id} type="file" accept={accept} className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
-      {file && <button type="button" aria-label={`Remove ${file.name}`} onClick={() => { onFile(null); if (input.current) input.current.value = ''; }} className="relative z-10 grid size-10 place-items-center rounded-full hover:bg-[#e6e6f5]"><Close className="size-5" /></button>}
+      {file && <button type="button" aria-label={`Remove ${file.name}`} onClick={() => { onFile(null); if (input.current) input.current.value = ''; }} className="relative tap z-10 grid size-10 place-items-center rounded-full hover:bg-[#e6e6f5]"><Close className="size-5" /></button>}
     </div>
   );
 }
 
 export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
-  useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
+  // The content stays until the window has faded out.
+  const [kept, setKept] = useState(open), last = useRef(children);
+  if (open) last.current = children;
+  useEffect(() => {
+    const d = ref.current!;
+    if (open) { setKept(true); if (!d.open) d.showModal(); return; }
+    if (d.open) d.close();
+    const timer = setTimeout(() => setKept(false), 220);
+    return () => clearTimeout(timer);
+  }, [open]);
   return (
     <dialog ref={ref} aria-labelledby={id} onClose={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} className="w-[min(34rem,100%-2rem)] rounded-[28px] bg-paper p-0 text-ink">
-      {open && <div className="p-6 sm:p-8"><div className="mb-5 flex items-start justify-between gap-4"><h2 id={id} className="text-title">{title}</h2><button type="button" aria-label="Close" onClick={onClose} className="-mt-1.5 -mr-2 grid size-10 shrink-0 place-items-center rounded-full hover:bg-mist"><Close className="size-5" /></button></div>{children}</div>}
+      {(open || kept) && <div inert={!open} className="p-6 sm:p-8"><div className="mb-5 flex items-start justify-between gap-4"><h2 id={id} className="text-title">{title}</h2><button type="button" aria-label="Close" onClick={onClose} className="-mt-1.5 -mr-2 tap grid size-10 shrink-0 place-items-center rounded-full hover:bg-mist"><Close className="size-5" /></button></div>{open ? children : last.current}</div>}
     </dialog>
   );
 }

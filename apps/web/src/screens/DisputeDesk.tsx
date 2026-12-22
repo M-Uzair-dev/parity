@@ -8,6 +8,7 @@ import { CheckCircle, Clip, Copy, Undo } from '@/components/icons';
 import { api, useAction, useLoad, type DisputeDetail } from '@/lib/api';
 import { ago, count, day, DISPUTE, REASON } from '@/lib/words';
 import { Clear, Dialog, Field, Glass, Good, Heading, Loading, Problem, Tag, Working } from '@/ui/kit';
+import { toast } from '@/ui/motion';
 
 const working = (d: DisputeDetail) => d.status === 'drafting' || d.status === 'reviewing_reply';
 const STAGES = ['Email written', 'Sent', 'Credit agreed', 'Money back'];
@@ -23,7 +24,7 @@ export function DisputeDesk() {
       <Heading back={{ href: `/app/bills/${bill.id}`, label: `Bill ${bill.number}` }} title={`Dispute with ${bill.vendor}`} lead={<span className="flex flex-wrap items-center gap-x-4 gap-y-2"><Tag tone={tone}>{label}</Tag>{data.total ? `${formatMoney(data.total)} claimed` : 'Question about a charge'}</span>}>
         {!working(data) && status !== 'closed' && <Clear><button type="button" className="btn btn-clear" onClick={() => setClosing(true)}>Close dispute</button></Clear>}
       </Heading>
-      <div className="mb-8"><Glass radius={26}><ol className="grid grid-cols-4 gap-2 px-5 py-4 sm:px-7" aria-label="Progress">{STAGES.map((s, i) => <li key={s} aria-current={i === step - 1 ? 'step' : undefined} className={`text-sm sm:text-[15px] ${i < step ? 'font-medium' : 'text-[#3f395c]'}`}><span aria-hidden className={`mb-2 block h-1.5 rounded-full ${i < step ? 'bg-ink' : 'bg-ink/15'}`} />{s}</li>)}</ol></Glass></div>
+      <div className="mb-8"><Glass radius={26}><ol className="grid grid-cols-4 gap-2 px-5 py-4 sm:px-7" aria-label="Progress">{STAGES.map((s, i) => <li key={s} aria-current={i === step - 1 ? 'step' : undefined} className={`text-sm sm:text-[15px] ${i < step ? 'font-medium' : 'text-[#3f395c]'}`}><span aria-hidden className="mb-2 block h-1.5 overflow-hidden rounded-full bg-ink/15">{i < step && <span className="grow block h-full rounded-full bg-ink" style={{ animationDelay: `${150 + i * 160}ms` }} />}</span>{s}</li>)}</ol></Glass></div>
       <div className="grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
         <div className="grid min-w-0 gap-6">
           {data.error && <p role="status" className="rounded-2xl bg-review-wash px-5 py-3.5 text-[15px] text-[#5e3d00]">{data.error}</p>}
@@ -34,7 +35,7 @@ export function DisputeDesk() {
           {status === 'closed' && <section className="panel p-7 sm:p-9"><h2 className="text-title">{data.recovered ? `${formatMoney(data.recovered)} recovered` : 'Closed without a credit'}</h2>{data.closedAt && <p className="mt-1 text-soft">Closed on {day(data.closedAt)}</p>}</section>}
           <Thread data={data} />
         </div>
-        <div className="grid gap-6"><Claim data={data} /><section className="px-3 sm:px-6"><h2 className="text-title">What happened</h2><ol className="mt-3 grid gap-2.5">{data.events.map(e => <li key={e.id} className="flex items-baseline justify-between gap-5 text-[15px]"><span className="leading-snug">{e.text}</span><time dateTime={e.createdAt} className="shrink-0 text-sm text-soft">{ago(e.createdAt)}</time></li>)}</ol></section></div>
+        <div className="grid gap-6"><Claim data={data} /><section className="px-3 sm:px-6"><h2 className="text-title">What happened</h2><ol className="enter mt-3 grid gap-2.5 [--after:120ms]">{data.events.map(e => <li key={e.id} className="flex items-baseline justify-between gap-5 text-[15px]"><span className="leading-snug">{e.text}</span><time dateTime={e.createdAt} className="shrink-0 text-sm text-soft">{ago(e.createdAt)}</time></li>)}</ol></section></div>
       </div>
       <CloseDialog data={data} open={closing} onClose={() => setClosing(false)} />
     </>
@@ -59,7 +60,7 @@ function Editor({ data }: { data: DisputeDetail }) {
   }, [text.subject, text.body, changed]); // eslint-disable-line
   const rewrite = useAction((change: string) => api('POST', `${path}/rewrite`, { ...text, note: change }));
   const restore = useAction((draftId: string) => { follow.current = true; return api('POST', `${path}/restore`, { draftId }); });
-  const sent = useAction(() => api('POST', `${path}/sent`, text));
+  const sent = useAction(() => api('POST', `${path}/sent`, text), () => toast('Marked as sent'));
   const busy = rewrite.isPending || restore.isPending || sent.isPending, type = (change: Partial<typeof text>) => { follow.current = false; setCopied('no'); setText(t => ({ ...t, ...change })); };
   const copy = async () => { try { await navigator.clipboard.writeText(text.body); setCopied('yes'); } catch { box.current?.focus(); box.current?.select(); setCopied('refused'); } };
   const previous = data.drafts[1], proposal = data.proposal?.findingIds.length ? data.proposal : null;
@@ -73,7 +74,7 @@ function Editor({ data }: { data: DisputeDetail }) {
       {data.unknown.length > 0 && !changed && <p role="status" className="mt-3 rounded-2xl bg-review-wash px-4 py-3 text-[15px] text-[#5e3d00]">{data.unknown.join(' and ')} {data.unknown.length > 1 ? 'do' : 'does'} not match your findings. You can still send it.</p>}
       {latest && <div className="mt-5"><h3 className="text-sm text-soft">Files to attach</h3><ul className="mt-2 flex flex-wrap gap-2 text-[15px]">{latest.attachments.map(a => <li key={a.key}><a href={a.key === 'evidence' ? `/api/bills/${data.bill.id}/evidence.csv` : a.key === 'bill' ? `/api/bills/${data.bill.id}/original` : `/app/contracts/${data.bill.contractId}`} className="flex min-h-10 items-center gap-1.5 rounded-lg bg-mist px-3 hover:bg-[#e3e9f3]"><Clip className="size-4" />{a.title}</a></li>)}</ul></div>}
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn" onClick={copy}>{copied === 'yes' ? <><CheckCircle className="size-5 text-match" />Copied</> : <><Copy className="size-5" />Copy email</>}</button>
+        <button type="button" className="btn" onClick={copy}>{copied === 'yes' ? <><CheckCircle className="pop size-5 text-match" />Copied</> : <><Copy className="size-5" />Copy email</>}</button>
         <button type="button" className="btn btn-ink" disabled={busy} onClick={() => sent.mutate()}>I&rsquo;ve sent it</button>
         {previous && <button type="button" className="btn btn-plain" disabled={busy} onClick={() => restore.mutate(previous.id)}><Undo className="size-4.5" />Undo</button>}
         <p role="status" className="text-[15px] text-soft">{copied === 'refused' && 'Press Ctrl+C to copy'}</p>
@@ -96,7 +97,7 @@ function Proposal({ data, proposal }: { data: DisputeDetail; proposal: NonNullab
 
 const OUTCOME = { accepted: 'They agreed', partly_accepted: 'They agreed to a part', refused: 'They refused', question: 'They need something from you' };
 function LastReply({ data }: { data: DisputeDetail }) {
-  const last = data.messages.at(-1), accept = useAction((amount: string) => api('POST', `/disputes/${data.id}/accept`, { amount }));
+  const last = data.messages.at(-1), accept = useAction((amount: string) => api('POST', `/disputes/${data.id}/accept`, { amount }), () => toast('Credit accepted'));
   if (last?.kind !== 'reply' || !last.reading) return null;
   const { outcome, amount, summary } = last.reading;
   return <section className="rounded-[28px] bg-[radial-gradient(80%_120%_at_100%_0%,#a7dcfd,transparent_70%)] bg-[#dfe2fb] p-6 sm:p-8"><h2 className="text-title">{OUTCOME[outcome]}{outcome === 'partly_accepted' && amount !== null && `: ${formatMoney(amount)}`}</h2><p className="mt-1.5">{summary}</p>{outcome === 'partly_accepted' && amount !== null && <button type="button" className="btn mt-5" disabled={accept.isPending} onClick={() => accept.mutate(String(amount / 10_000))}>Accept {formatMoney(amount)} and stop here</button>}<div className="mt-3 empty:hidden"><Problem>{accept.error?.message}</Problem></div></section>;
@@ -155,7 +156,7 @@ function Claim({ data }: { data: DisputeDetail }) {
 }
 
 function CloseDialog({ data, open, onClose }: { data: DisputeDetail; open: boolean; onClose: () => void }) {
-  const [amount, setAmount] = useState(''), close = useAction(() => api('POST', `/disputes/${data.id}/close`, { amount }), onClose);
+  const [amount, setAmount] = useState(''), close = useAction(() => api('POST', `/disputes/${data.id}/close`, { amount }), () => { toast('Dispute closed'); onClose(); });
   useEffect(() => { if (open) setAmount(data.recovered ? String(data.recovered / 10_000) : '0'); }, [open]); // eslint-disable-line
   return <Dialog open={open} onClose={onClose} title="Close this dispute?"><form onSubmit={e => { e.preventDefault(); close.mutate(); }} className="grid gap-5"><Field label="How much did you get back?" hint="Enter 0 if you decided not to continue">{(id, hint) => <span className="relative block"><span aria-hidden className="absolute inset-y-0 left-3.5 grid place-items-center text-soft">$</span><input id={id} aria-describedby={hint} inputMode="decimal" className="field pl-7!" value={amount} onChange={e => setAmount(e.target.value)} /></span>}</Field><Problem>{close.error?.message}</Problem><div className="flex gap-3"><button className="btn btn-ink" disabled={close.isPending}>Close dispute</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div></form></Dialog>;
 }
