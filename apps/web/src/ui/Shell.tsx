@@ -16,12 +16,12 @@ const LINKS = [
   { href: '/app/disputes', label: 'Disputes', Icon: Mail },
 ];
 
-/** Bands of light that stay still while the page moves, so the glass always has something to bend. */
+/** A soft glow that stays still while the page moves, and one gentle curve behind the top bar for its glass to bend. */
 const Light = () => (
-  <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden bg-[#eaf0fa]">
-    <div className="absolute inset-0 bg-[radial-gradient(46rem_26rem_at_22%_0%,#c9c1ff,transparent_72%),radial-gradient(52rem_30rem_at_88%_4%,#9bdafe,transparent_72%),radial-gradient(34rem_20rem_at_58%_-6%,#ffd3b0,transparent_70%),radial-gradient(50rem_34rem_at_4%_78%,#a9defd,transparent_70%),radial-gradient(48rem_32rem_at_96%_88%,#cdc6ff,transparent_70%)]" />
-    <svg viewBox="0 0 1440 540" preserveAspectRatio="none" className="absolute inset-0 size-full"><path d="M0 74C260 14 520 6 790 52s430 58 650-22v96c-250 84-420 44-660 16S260 104 0 170z" fill="#fff" opacity=".5" /><path d="M0 250c300-90 640-40 860 4s400 40 580-34v70c-210 80-380 66-600 30S290 270 0 340z" fill="#fff" opacity=".55" /><path d="M0 420c260-70 560-60 800-14s440 30 640-40v90c-220 70-420 80-650 40S250 450 0 520z" fill="#fff" opacity=".5" /></svg>
-  </div>
+  <>
+    <div aria-hidden className="fixed inset-0 -z-20 bg-[#eff3fa] bg-[radial-gradient(60rem_36rem_at_16%_-4%,#cfc8ff,transparent_72%),radial-gradient(62rem_38rem_at_90%_0%,#ace0fe,transparent_72%),radial-gradient(56rem_40rem_at_0%_86%,#cdeafd,transparent_72%),radial-gradient(58rem_42rem_at_100%_96%,#ddd8ff,transparent_72%)]" />
+    <svg aria-hidden viewBox="0 0 1440 300" preserveAspectRatio="none" className="absolute inset-x-0 top-0 -z-10 h-72 w-full mask-[linear-gradient(#000_35%,transparent)]"><path d="M0 74C260 14 520 6 790 52s430 58 650-22v270H0z" fill="#fff" opacity=".45" /></svg>
+  </>
 );
 
 export function Shell({ user, children }: { user: User; children: ReactNode }) {
