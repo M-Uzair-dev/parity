@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test';
+
+test('questions open by keyboard', async ({ page }) => {
+  await page.goto('/');
+  const items = page.locator('#questions details');
+  await expect(items).toHaveCount(4);
+  for (const item of await items.all()) {
+    await item.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(item).toHaveAttribute('open', '');
+  }
+});
+
+test('every on-page link has a target', async ({ page }) => {
+  await page.goto('/');
+  const broken = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href')!).filter(h => !document.querySelector(h)));
+  expect(broken).toEqual([]);
+});
+
+test('no accuracy percentages are claimed', async ({ page }) => {
+  await page.goto('/');
+  expect(await page.locator('main').innerText()).not.toMatch(/\d\s?%/);
+});
+
+test('the sharing image is the right size', async ({ page, request }) => {
+  await page.goto('/');
+  const url = await page.locator('meta[property="og:image"]').first().getAttribute('content');
+  const png = await (await request.get(new URL(url!).pathname + new URL(url!).search)).body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+});
+
+test('the water comes to rest', async ({ page }) => {
+  await page.goto('/');
+  const water = page.getByTestId('water');
+  await water.scrollIntoViewIfNeeded();
+  test.skip(await water.getAttribute('data-water') === 'none', 'this browser build has no WebGL2');
+  const box = (await water.boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 200);
+  await page.mouse.move(box.x + 420, box.y + 260, { steps: 6 });
+  await expect(water).toHaveAttribute('data-water', 'moving');
+  await expect(water).toHaveAttribute('data-water', 'still', { timeout: 5000 });
+});

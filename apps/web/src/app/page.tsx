@@ -1,1 +1,11 @@
-export default function Page() { return <main><h1>Your bills, checked against what you agreed.</h1></main>; }
+import { Hero } from '@/sections/Hero';
+import { Nav } from '@/sections/Nav';
+
+export default function Page() {
+  return (
+    <>
+      <main id="top"><Hero /></main>
+      <Nav />
+    </>
+  );
+}
