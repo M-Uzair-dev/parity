@@ -3,7 +3,7 @@ import { tool, type StructuredToolInterface } from '@langchain/core/tools';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { PostgresSaver } from '@langchain/langgraph-checkpoint-postgres';
 import { Inject, Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
-import { formatMoney, parseMoney, type Money } from '@parity/pricing';
+import { formatMoney, parseMoney, type Money } from '../pricing';
 import { z } from 'zod';
 import { chat, geminiSchema, PATIENCE } from '../ai';
 import { Db } from '../db';

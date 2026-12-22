@@ -1,4 +1,4 @@
-import { auditLines, formatMoney, type Money } from '@parity/pricing';
+import { auditLines, formatMoney, type Money } from '@/pricing';
 import { SAMPLE_INVOICE, SAMPLE_LINES, SAMPLE_RULES } from './sample-bill';
 
 const audit = auditLines(SAMPLE_LINES, SAMPLE_RULES);

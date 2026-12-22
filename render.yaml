@@ -1,0 +1,24 @@
+# The API with its background worker, and Redis. The database lives on Neon and the website on Vercel.
+services:
+  - type: web
+    name: parity-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile --filter api
+    startCommand: pnpm --filter api start:prod
+    buildFilter:
+      paths: [apps/api/**, pnpm-lock.yaml]
+    envVars:
+      - { key: NODE_VERSION, value: '24' }
+      - { key: NODE_ENV, value: production }
+      - { key: CHAT_MODEL, value: gemini-3.5-flash-lite }
+      - { key: DATABASE_URL, sync: false }
+      - { key: GOOGLE_API_KEY, sync: false }
+      - { key: JWT_SECRET, generateValue: true }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: parity-redis, property: connectionString }
+  - type: keyvalue
+    name: parity-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

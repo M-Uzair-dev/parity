@@ -1,4 +1,4 @@
-import { actualQuantity, auditLines, ruleOn, type Audit, type BillLine as PricedLine, type Rule as PriceRule, type Terms } from '@parity/pricing';
+import { actualQuantity, auditLines, ruleOn, type Audit, type BillLine as PricedLine, type Rule as PriceRule, type Terms } from '../pricing';
 import type { BillLine, Rule } from '../generated/prisma/client';
 import { labelKey } from './matcher';
 

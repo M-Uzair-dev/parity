@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Terms } from '@parity/pricing';
+import type { Terms } from '../src/pricing';
 import { withoutRepeats, type ReadRule } from '../src/contracts/reader';
 
 const TIERS: Terms = { type: 'tiered', tierMode: 'all_units', unit: 'label', tiers: [{ upTo: 100, unitPrice: 22000 }, { upTo: null, unitPrice: 19500 }] };

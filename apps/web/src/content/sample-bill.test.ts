@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { auditLines, formatMoney } from '@parity/pricing';
+import { auditLines, formatMoney } from '@/pricing';
 import { SAMPLE_LINES, SAMPLE_RULES } from './sample-bill';
 
 test('the sample bill has the totals the page promises', () => {

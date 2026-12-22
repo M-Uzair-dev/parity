@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { formatMoney } from '@parity/pricing';
+import { formatMoney } from '@/pricing';
 import { Logo } from '@/components/Logo';
 import { ArrowDown } from '@/components/icons';
 import { GlassScene, type Painter, type Scene, type SceneHandle } from '@/glass/GlassScene';

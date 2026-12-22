@@ -1,4 +1,4 @@
-import { parseMoney, type Money, type Terms } from '@parity/pricing';
+import { parseMoney, type Money, type Terms } from '../pricing';
 import { z } from 'zod';
 
 /** The fixed form the AI fills in. Prices stay as text: code turns them into money. */

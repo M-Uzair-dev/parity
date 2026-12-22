@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { formatMoney } from '@parity/pricing';
+import { formatMoney } from '@/pricing';
 import { ArrowRight } from '@/components/icons';
 import { useLoad, type Dashboard } from '@/lib/api';
 import { ago, count, day } from '@/lib/words';

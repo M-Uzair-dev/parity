@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { formatMoney } from '@parity/pricing';
+import { formatMoney } from '@/pricing';
 import { CheckCircle, Clip, Copy, Undo } from '@/components/icons';
 import { api, useAction, useLoad, type DisputeDetail } from '@/lib/api';
 import { ago, count, day, DISPUTE, REASON } from '@/lib/words';

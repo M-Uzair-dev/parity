@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { formatMoney } from '@parity/pricing';
+import { formatMoney } from '@/pricing';
 import { AlertCircle, CheckCircle, Clip, FileText } from '@/components/icons';
 import { SAMPLE_RULES } from '@/content/sample-bill';
 import { ROWS, SAMPLE_AUDIT } from './hero-paint';

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { parseMoney, type Terms } from '@parity/pricing';
+import { parseMoney, type Terms } from '../src/pricing';
 import { expect, test } from 'vitest';
 import { checkBill } from '../src/bills/check';
 import { parseBill, parseOrders } from '../src/bills/csv';

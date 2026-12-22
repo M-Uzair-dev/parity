@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { BILL_COLUMNS, guessColumns, missingColumns, ORDER_COLUMNS, type Columns } from '@parity/pricing';
+import { BILL_COLUMNS, guessColumns, missingColumns, ORDER_COLUMNS, type Columns } from '@/pricing';
 import { api, useAction, useLoad, type BillRow, type ContractRow } from '@/lib/api';
 import { readPreview, type FileColumn } from '@/lib/preview';
 import { SAMPLE, sampleFile } from '@/lib/samples';

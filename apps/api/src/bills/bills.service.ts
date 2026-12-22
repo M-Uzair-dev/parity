@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { formatMoney, ruleOn, type BILL_COLUMNS, type Columns, type ORDER_COLUMNS } from '@parity/pricing';
+import { formatMoney, ruleOn, type BILL_COLUMNS, type Columns, type ORDER_COLUMNS } from '../pricing';
 import { Db } from '../db';
 import { DisputesService } from '../disputes/disputes.service';
 import type { Prisma } from '../generated/prisma/client';

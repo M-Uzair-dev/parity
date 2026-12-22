@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatMoney, parseMoney, roundToCents } from '../src';
+import { formatMoney, parseMoney, roundToCents } from '../../src/pricing';
 
 test.each([['3.30', 33000], ['$1,234.50', 12345000], ['0.125', 1250], ['0', 0], [' 7 ', 70000], ['1234.5', 12345000]])(
   'parses %s', (text, money) => expect(parseMoney(text)).toBe(money));

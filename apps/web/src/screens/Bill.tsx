@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { describeTerms, formatMoney } from '@parity/pricing';
+import { describeTerms, formatMoney } from '@/pricing';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle, Download, Search } from '@/components/icons';
 import { DomGlass } from '@/glass/DomGlass';
 import { api, useAction, useLoad, type BillDetail, type LinePage, type LineRow } from '@/lib/api';

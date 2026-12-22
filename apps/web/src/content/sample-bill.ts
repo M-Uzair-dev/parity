@@ -1,4 +1,4 @@
-import { parseMoney, type BillLine, type LineRule } from '@parity/pricing';
+import { parseMoney, type BillLine, type LineRule } from '@/pricing';
 
 const usd = (text: string) => {
   const money = parseMoney(text);

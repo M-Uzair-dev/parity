@@ -37,9 +37,21 @@ For the faster production version, run `pnpm build` and then `pnpm start`.
 |---|---|
 | `apps/web` | Next.js website: landing page, sign-in and app screens |
 | `apps/api` | NestJS API, background jobs, contract reader and dispute agent |
-| `packages/pricing` | The calculator. Plain TypeScript, no AI |
+| `apps/api/src/pricing` | The calculator. Plain TypeScript, no AI. `apps/web/src/pricing` is an exact copy, so each app deploys on its own |
 
 It is built with Next.js, NestJS, PostgreSQL, Prisma, Redis, BullMQ, LangChain, LangGraph and Gemini.
+
+## Put it online
+
+The website and the API are deployed separately. Create them in this order.
+
+1. **Database:** create a free PostgreSQL database on [Neon](https://neon.tech) and copy its connection string.
+2. **API and Redis on Render:** choose New, then Blueprint, and pick this repository. `render.yaml` sets up both. Fill in `DATABASE_URL` and `GOOGLE_API_KEY` when asked. The tables are created at the first start.
+3. **Website on Vercel:** import the same repository, set Root Directory to `apps/web`, and add `API_URL` with the address of the API, such as `https://parity-api.onrender.com`.
+
+The API holds the background worker, which has to keep running, so it needs a normal server and not Vercel functions. On Render's free plan it sleeps after 15 quiet minutes, and the next visit takes about a minute to wake it.
+
+After changing the calculator, copy `apps/api/src/pricing` over `apps/web/src/pricing`. A test fails when the two differ.
 
 ## Tests
 

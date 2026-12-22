@@ -1,4 +1,4 @@
-import { auditLines, formatMoney, priceFor, type BillLine, type Finding, type Rule } from '@parity/pricing';
+import { auditLines, formatMoney, priceFor, type BillLine, type Finding, type Rule } from '@/pricing';
 import { SAMPLE_INVOICE, SAMPLE_LINES, SAMPLE_RULES } from '@/content/sample-bill';
 import type { Rect, Scene } from '@/glass/GlassScene';
 import type { Look } from './hero-intro';

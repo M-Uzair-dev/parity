@@ -1,4 +1,4 @@
-import { parseMoney, type Terms } from '@parity/pricing';
+import { parseMoney, type Terms } from '../../src/pricing';
 import type { Block } from './pdf';
 
 /** What a perfect reader would find: a price, a question about an unclear clause, or a clause left for a person. */

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { auditLines, priceFor, type BillLine, type Rule } from '../src';
+import { auditLines, priceFor, type BillLine, type Rule } from '../../src/pricing';
 
 const pick: Rule = { id: 'r1', charge: 'pick_pack', type: 'first_plus_additional', firstPrice: 25000, additionalPrice: 4000, sourceQuote: 'q', page: 4 };
 const storage: Rule = { id: 'r2', charge: 'storage', type: 'per_unit', unitPrice: 150000, unit: 'pallet', sourceQuote: 'q', page: 4 };

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { formatMoney } from '@parity/pricing';
+import { formatMoney } from '@/pricing';
 import { useLoad, type BillRow, type Dashboard } from '@/lib/api';
 import { BILL, day, DISPUTE } from '@/lib/words';
 import { Empty, Heading, Loading, Tag } from '@/ui/kit';

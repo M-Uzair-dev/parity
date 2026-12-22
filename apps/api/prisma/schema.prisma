@@ -130,7 +130,7 @@ model Rule {
   position      Int
   charge        String
   name          String
-  /// Terms from @parity/pricing. Null until the clause is clear enough to price
+  /// Terms from src/pricing. Null until the clause is clear enough to price
   terms         Json?
   effectiveFrom String?
   effectiveTo   String?

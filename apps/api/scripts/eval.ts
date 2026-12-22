@@ -3,7 +3,7 @@
  * pnpm --filter api eval contracts | unseen | replies [numbers, such as 6,9]. Calls are spaced out to stay inside the free tier.
  */
 import 'reflect-metadata';
-import { parseMoney, type Terms } from '@parity/pricing';
+import { parseMoney, type Terms } from '../src/pricing';
 import { readPages } from '../src/contracts/pdf';
 import { readRules, type ReadRule } from '../src/contracts/reader';
 import { Db } from '../src/db';

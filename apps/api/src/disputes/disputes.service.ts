@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { formatMoney, parseMoney } from '@parity/pricing';
+import { formatMoney, parseMoney } from '../pricing';
 import { Db } from '../db';
 import type { DraftSource, Prisma } from '../generated/prisma/client';
 import { Queue, type DisputeEvent } from '../queue';

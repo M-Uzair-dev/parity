@@ -1,4 +1,4 @@
-import { BILL_COLUMNS, missingColumns, ORDER_COLUMNS, parseSignedMoney, type Columns, type Money } from '@parity/pricing';
+import { BILL_COLUMNS, missingColumns, ORDER_COLUMNS, parseSignedMoney, type Columns, type Money } from '../pricing';
 import { parse } from 'csv-parse/sync';
 
 export class BadFile extends Error {}

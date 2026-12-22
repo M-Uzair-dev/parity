@@ -1,4 +1,4 @@
-import { parseMoney } from '@parity/pricing';
+import { parseMoney } from '../src/pricing';
 import { describe, expect, test } from 'vitest';
 import { BadFile, csvText, parseBill, parseDate, parseOrders } from '../src/bills/csv';
 import { verify } from '../src/contracts/reader';

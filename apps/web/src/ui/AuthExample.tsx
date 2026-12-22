@@ -1,4 +1,4 @@
-import { formatMoney } from '@parity/pricing';
+import { formatMoney } from '@/pricing';
 import { CheckCircle, FileText, Receipt } from '@/components/icons';
 import { SAMPLE_RULES } from '@/content/sample-bill';
 import { ROWS } from '@/sections/hero-paint';

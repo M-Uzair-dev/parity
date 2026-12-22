@@ -1,4 +1,4 @@
-import { describeTerms, formatMoney, formatRate, parseMoney, roundToCents, type Money, type Terms } from '@parity/pricing';
+import { describeTerms, formatMoney, formatRate, parseMoney, roundToCents, type Money, type Terms } from '../pricing';
 import type { Db } from '../db';
 
 export const ATTACHMENTS = { evidence: 'Evidence CSV', bill: 'Original bill', contract: 'Contract pages' } as const;

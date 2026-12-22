@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { formatMoney } from '@parity/pricing';
+import { formatMoney } from '@/pricing';
 import { CheckCircle } from '@/components/icons';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

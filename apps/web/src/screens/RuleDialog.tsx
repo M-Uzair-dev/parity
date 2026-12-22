@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { formatRate, type Terms } from '@parity/pricing';
+import { formatRate, type Terms } from '@/pricing';
 import { api, useAction, type RuleRow } from '@/lib/api';
 import { clause } from '@/lib/words';
 import { Dialog, Field, Problem } from '@/ui/kit';

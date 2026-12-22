@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { describeTerms } from '@parity/pricing';
+import { describeTerms } from '@/pricing';
 import { Pencil, Plus, Trash } from '@/components/icons';
 import { api, useAction, useLoad, type ContractDetail, type RuleRow } from '@/lib/api';
 import { SAMPLE, sampleFile } from '@/lib/samples';

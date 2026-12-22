@@ -7,5 +7,7 @@ export const env = z.object({
   GOOGLE_API_KEY: z.string().default(''),
   CHAT_MODEL: z.string().default('gemini-3.5-flash-lite'),
   API_PORT: z.coerce.number().default(3200),
+  /** Set by hosts such as Render. The API then answers from outside this machine. */
+  PORT: z.coerce.number().optional(),
   NODE_ENV: z.string().default('development'),
 }).parse(process.env);

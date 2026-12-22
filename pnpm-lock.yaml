@@ -199,9 +199,6 @@ importers:
       '@nestjs/platform-express':
         specifier: ^12.7.4
         version: 12.7.4(@nestjs/common@12.7.4(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.4)(rxjs@7.8.2)
-      '@parity/pricing':
-        specifier: workspace:*
-        version: link:../../packages/pricing
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1
@@ -220,6 +217,9 @@ importers:
       ioredis:
         specifier: ^6.2.0
         version: 6.2.0
+      prisma:
+        specifier: 7.10.1
+        version: 7.10.1(@types/node@24.19.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -251,9 +251,6 @@ importers:
       pdf-lib:
         specifier: ^1.17.1
         version: 1.17.1
-      prisma:
-        specifier: 7.10.1
-        version: 7.10.1(@types/node@24.19.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -263,9 +260,6 @@ importers:
       '@gsap/react':
         specifier: ^2.1.2
         version: 2.1.2(gsap@3.15.1)(react@19.3.1)
-      '@parity/pricing':
-        specifier: workspace:*
-        version: link:../../packages/pricing
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -306,8 +300,6 @@ importers:
       typescript:
         specifier: ^5.9.0
         version: 5.9.3
-
-  packages/pricing: {}
 
 packages:
 

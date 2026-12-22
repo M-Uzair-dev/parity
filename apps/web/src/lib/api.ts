@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Terms } from '@parity/pricing';
+import type { Terms } from '@/pricing';
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 

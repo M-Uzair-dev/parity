@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ORDER_COLUMNS, BILL_COLUMNS, actualQuantity, auditLines, describeTerms, formatRate, guessColumns, missingColumns, parseSignedMoney, type BillLine, type Rule, type Terms } from '../src/index';
+import { ORDER_COLUMNS, BILL_COLUMNS, actualQuantity, auditLines, describeTerms, formatRate, guessColumns, missingColumns, parseSignedMoney, type BillLine, type Rule, type Terms } from '../../src/pricing/index';
 
 const $ = (n: number) => Math.round(n * 10_000);
 const rule = (charge: string, terms: Terms, extra: Partial<Rule> = {}) => ({ id: `${charge}${extra.effectiveFrom ?? ''}`, charge, sourceQuote: '', page: 1, ...terms, ...extra }) as Rule;

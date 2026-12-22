@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { auditLines, explainPrice, formatMoney, parseMoney, priceFor, type BillLine, type Finding } from '@parity/pricing';
+import { auditLines, explainPrice, formatMoney, parseMoney, priceFor, type BillLine, type Finding } from '@/pricing';
 import { AlertCircle, CheckCircle, Undo } from '@/components/icons';
 import { useReady } from '@/components/use-ready';
 import { SAMPLE_LINES, SAMPLE_RULES } from '@/content/sample-bill';
