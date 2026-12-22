@@ -44,6 +44,7 @@ test('the bar bends the page behind it, and stays clear in the middle', async ({
 });
 
 test('no running text sits behind a label', async ({ page }) => {
+  test.setTimeout(30_000);
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   const height = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);

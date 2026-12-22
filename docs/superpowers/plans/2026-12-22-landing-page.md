@@ -15,7 +15,7 @@
 - Product name: `Parity`.
 - Glass has **no tint, no fill, no opacity and no blur**. `blur(`, `backdrop-blur` and translucent white fills are banned on glass. Only refraction, dispersion, reflected light, a rim and a cast shadow are allowed.
 - Never stack glass on glass. Never let running text pass behind a glass label.
-- Colours: ink `#17122B`, mist `#F1F5F8`, paper `#FFFFFF`, red `#D92D3A`, green `#1B7F50`, violet `#C4BBFA`, sky `#7FD0FB`, amber `#FFC94A`. Red means "overcharged" and nothing else. Amber means "needs review".
+- Colours: ink `#17122B`, mist `#F1F5F8`, paper `#FFFFFF`, red `#CC2431`, green `#1B7F50`, violet `#C4BBFA`, sky `#7FD0FB`, amber `#FFC94A`. Red means "overcharged" and nothing else. Amber means "needs review".
 - Type: Host Grotesk for everything; Martian Mono only on the printed bill and contract. Both through `next/font/google`.
 - Sentence case everywhere. No eyebrow labels, no all-caps, no single highlighted word in a headline.
 - No invented customers, logos, ratings, savings or accuracy figures. Sample data is labelled as sample data.
@@ -41,7 +41,7 @@
 
 **Hero:** heading on the left, tilted invoice centre right, small status cards around it joined by thin lines of light, total on the right, navigation pill fixed at the bottom centre. Broad violet, sky and peach light with crisp wave edges. The wave edges matter: they give the clear bar something to bend.
 
-**Colours added:** red `#D92D3A` replaces vermilion and means "overcharged" only; green `#1B7F50` means "matches the contract".
+**Colours added:** red `#CC2431` replaces vermilion and means "overcharged" only; green `#1B7F50` means "matches the contract".
 
 **Logo:** the two-arch mark from the reference, traced as SVG.
 

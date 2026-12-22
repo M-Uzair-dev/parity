@@ -21,6 +21,8 @@ export type SceneHandle = {
 
 type Props = {
   paint: Painter;
+  /** The backdrop without any text. It shows through where the scene dissolves around the navigation bar. */
+  paintPlain: (ctx: CanvasRenderingContext2D, scene: Scene) => void;
   hasReveal?: boolean;
   /** Called after every layout change, before drawing. */
   onLayout?: (scene: Scene) => void;
@@ -34,12 +36,12 @@ type Props = {
  * A section whose backdrop and glass are drawn together, so the glass really bends what is behind it in every browser.
  * Children marked data-glass-control get a clear glass body of their own size.
  */
-export function GlassScene({ paint, hasReveal = false, onLayout, fallback, className = '', children, ref, ...rest }: Props) {
+export function GlassScene({ paint, paintPlain, hasReveal = false, onLayout, fallback, className = '', children, ref, ...rest }: Props) {
   const root = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handle = useRef<SceneHandle | null>(null);
-  const latest = useRef({ paint, onLayout });
-  latest.current = { paint, onLayout };
+  const latest = useRef({ paint, paintPlain, onLayout });
+  latest.current = { paint, paintPlain, onLayout };
   const [mode, setMode] = useState<'pending' | 'webgl' | 'none'>('pending');
 
   useImperativeHandle(ref, () => ({
@@ -56,7 +58,7 @@ export function GlassScene({ paint, hasReveal = false, onLayout, fallback, class
     const free = new Map<string, Body>();
     const pressed = new Set<Element>();
     const page = document.createElement('canvas'), ctx = page.getContext('2d', { alpha: false })!;
-    let scene: Scene | null = null, dpr = 1, frame = 0, visible = true, dirty = false, disposed = false;
+    let scene: Scene | null = null, dpr = 1, frame = 0, visible = false, dirty = false, stale = true, disposed = false;
 
     const measure = (el: Element): Rect => {
       const a = el.getBoundingClientRect(), b = canvas.getBoundingClientRect();
@@ -86,6 +88,9 @@ export function GlassScene({ paint, hasReveal = false, onLayout, fallback, class
     };
     const layout = () => {
       if (disposed) return;
+      // a scene far off screen costs nothing until the reader gets near it
+      if (!visible) { stale = true; return; }
+      stale = false;
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;
       dpr = Math.min(devicePixelRatio, 2);
@@ -97,8 +102,12 @@ export function GlassScene({ paint, hasReveal = false, onLayout, fallback, class
         rect: name => { const el = host.querySelector(`[data-anchor="${name}"]`); const r = el && measure(el); return r && r.width ? r : null; },
       };
       latest.current.onLayout?.(scene);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      latest.current.paintPlain(ctx, scene);
+      host.style.background = `url(${page.toDataURL('image/jpeg', 0.9)}) 0 0 / 100% 100%`;
       repaint();
       draw();
+      setMode('webgl');
     };
 
     handle.current = {
@@ -108,19 +117,21 @@ export function GlassScene({ paint, hasReveal = false, onLayout, fallback, class
     };
 
     const sizes = new ResizeObserver(layout);
-    const sight = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting; if (visible && dirty) invalidate(); });
+    const sight = new IntersectionObserver(entries => {
+      visible = entries.at(-1)!.isIntersecting;
+      if (!visible) return;
+      if (stale) layout(); else if (dirty) invalidate();
+    }, { rootMargin: '50% 0px' });
     document.fonts.ready.then(() => {
       if (disposed) return;
       sizes.observe(canvas);
       sight.observe(canvas);
-      layout();
-      setMode('webgl');
     });
 
     const press = (e: Event) => { const el = (e.target as Element).closest('[data-glass-control]'); if (el) { pressed.add(el); invalidate(); } };
     const release = () => { if (pressed.size) { pressed.clear(); invalidate(); } };
     const lost = (e: Event) => { e.preventDefault(); setMode('none'); };
-    const restored = () => { glass.setup(); layout(); setMode('webgl'); };
+    const restored = () => { glass.setup(); layout(); };
     host.addEventListener('pointerdown', press);
     addEventListener('pointerup', release);
     addEventListener('pointercancel', release);
@@ -143,7 +154,7 @@ export function GlassScene({ paint, hasReveal = false, onLayout, fallback, class
 
   return (
     <section ref={root} data-scene={mode} className={`group/scene relative isolate ${className}`} {...rest}>
-      <canvas ref={canvasRef} aria-hidden className="absolute inset-0 -z-10 size-full opacity-0 transition-opacity duration-500 group-data-[scene=webgl]/scene:opacity-100" />
+      <canvas ref={canvasRef} aria-hidden data-dissolve className="absolute inset-0 -z-10 size-full opacity-0 transition-opacity duration-500 group-data-[scene=webgl]/scene:opacity-100" />
       {children}
       {fallback && <div className="group-data-[scene=webgl]/scene:sr-only">{fallback}</div>}
     </section>

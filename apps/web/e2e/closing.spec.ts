@@ -29,14 +29,15 @@ test('the sharing image is the right size', async ({ page, request }) => {
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
 });
 
-test('the water comes to rest', async ({ page }) => {
+test('the droplets come to rest', async ({ page }) => {
   await page.goto('/');
-  const water = page.getByTestId('water');
-  await water.scrollIntoViewIfNeeded();
-  test.skip(await water.getAttribute('data-water') === 'none', 'this browser build has no WebGL2');
-  const box = (await water.boundingBox())!;
-  await page.mouse.move(box.x + 200, box.y + 200);
-  await page.mouse.move(box.x + 420, box.y + 260, { steps: 6 });
-  await expect(water).toHaveAttribute('data-water', 'moving');
-  await expect(water).toHaveAttribute('data-water', 'still', { timeout: 5000 });
+  const scene = page.getByTestId('closing');
+  await scene.scrollIntoViewIfNeeded();
+  await expect(scene).not.toHaveAttribute('data-scene', 'pending');
+  test.skip(await scene.getAttribute('data-scene') === 'none', 'this browser build has no WebGL2');
+  const box = (await scene.boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 160);
+  await page.mouse.move(box.x + 420, box.y + 200, { steps: 6 });
+  await expect(scene).toHaveAttribute('data-motion', 'moving');
+  await expect(scene).toHaveAttribute('data-motion', 'still', { timeout: 5000 });
 });

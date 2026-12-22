@@ -6,10 +6,10 @@ import { Logo } from '@/components/Logo';
 import { ArrowDown, CheckCircle, FileText, Search, Spark } from '@/components/icons';
 import { GlassScene, type Painter, type Scene, type SceneHandle } from '@/glass/GlassScene';
 import { PRESETS } from '@/glass/optics';
-import { LENS_ROWS, ROWS, SAMPLE_AUDIT, lensPosition, paintHero, type Row } from './hero-paint';
+import { spring } from '@/glass/spring';
+import { LENS_ROWS, ROWS, SAMPLE_AUDIT, lensPosition, paintHero, paintLight, type Row } from './hero-paint';
 
 const STORAGE = 1;
-const STEP = 1 / 60;
 
 const verdict = (row: Row) => {
   if (row.status === 'match') return { amount: 'Matches the contract', text: `${row.agreedText} is the agreed price.`, proof: 'Contract clause found' };
@@ -29,53 +29,33 @@ export function Hero() {
   const layout = useRef<Scene | null>(null);
   const onLayout = useCallback((s: Scene) => { layout.current = s; wake.current(); }, []);
 
-  // The lens is a small weight on a spring, stepped at a fixed rate so it feels the same on every screen.
   useEffect(() => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let lens: { x: number; y: number; vx: number; vy: number } | null = null;
-    let frame = 0, last = 0, carry = 0;
-
-    const place = () => {
+    let timer = 0;
+    const goal = () => {
       const box = layout.current?.rect('invoice');
       if (!box) return null;
       const spot = lensPosition(box, active.current);
       return { ...spot, x: spot.x + shift.current };
     };
-    const draw = (radius: number) => {
-      if (!lens) return;
-      const speed = Math.hypot(lens.vx, lens.vy), stretch = Math.min(speed / 90, 0.14);
-      const tall = Math.abs(lens.vy) > Math.abs(lens.vx) ? 1 : -1;
+    const lens = spring(goal, at => {
+      const radius = goal()?.radius ?? 0;
+      const stretch = Math.min(Math.hypot(at.vx, at.vy) / 90, 0.14) * (Math.abs(at.vy) > Math.abs(at.vx) ? 0.6 : -0.6);
       scene.current?.setBody('lens', {
-        ...PRESETS.lens, x: lens.x, y: lens.y, radius: radius * (1 - stretch * 0.6), bezel: radius, height: radius * 0.6,
-        halfWidth: radius * (1 - tall * stretch * 0.6), halfHeight: radius * (1 + tall * stretch * 0.6),
+        ...PRESETS.lens, x: at.x, y: at.y, radius: radius * (1 - Math.abs(stretch)), bezel: radius, height: radius * 0.6,
+        halfWidth: radius * (1 - stretch), halfHeight: radius * (1 + stretch),
       });
-    };
-    const tick = (now: number) => {
-      const goal = place();
-      if (!goal || !lens) { frame = 0; return; }
-      carry = Math.min(carry + (now - last) / 1000, 0.1);
-      last = now;
-      for (; carry >= STEP; carry -= STEP) for (const [p, v] of [['x', 'vx'], ['y', 'vy']] as const) {
-        lens[v] = (lens[v] + (goal[p] - lens[p]) * 0.075) * 0.78;
-        lens[p] += lens[v];
-      }
-      const moving = Math.abs(lens.vx) + Math.abs(lens.vy) + Math.abs(goal.x - lens.x) + Math.abs(goal.y - lens.y) > 0.05;
-      if (!moving) lens = { x: goal.x, y: goal.y, vx: 0, vy: 0 };
-      draw(goal.radius);
-      frame = moving ? requestAnimationFrame(tick) : 0;
-    };
+    });
     wake.current = () => {
-      const goal = place();
-      if (!goal) { scene.current?.setBody('lens', null); return; }
-      const first = !lens;
-      lens ??= { x: goal.x, y: still ? goal.y : -goal.radius, vx: 0, vy: 0 };
-      if (still) { lens = { x: goal.x, y: goal.y, vx: 0, vy: 0 }; draw(goal.radius); return; }
-      if (frame) return;
-      const start = () => { last = performance.now(); frame = requestAnimationFrame(tick); };
-      if (first) { draw(goal.radius); frame = -1; setTimeout(start, 700); } else start();
+      const to = goal();
+      if (!to) { scene.current?.setBody('lens', null); return; }
+      if (still) { lens.jump(to); return; }
+      if (lens.started()) { if (!timer) lens.wake(); return; }
+      lens.jump({ x: to.x, y: -to.radius });
+      timer = window.setTimeout(() => { timer = 0; lens.wake(); }, 700);
     };
     wake.current();
-    return () => { cancelAnimationFrame(frame); wake.current = () => {}; };
+    return () => { clearTimeout(timer); lens.stop(); wake.current = () => {}; };
   }, []);
 
   const read = (next: number) => {
@@ -106,23 +86,23 @@ export function Hero() {
   const overs = ROWS.filter(r => r.status === 'over').length;
 
   return (
-    <GlassScene ref={scene} paint={paint} hasReveal onLayout={onLayout} aria-label="Introduction"
+    <GlassScene ref={scene} paint={paint} paintPlain={paintLight} hasReveal onLayout={onLayout} aria-label="Introduction"
       className="overflow-hidden pb-40 lg:h-[max(47rem,min(100svh,62rem))] lg:pb-0"
       fallback={<BillTable />}>
       <header className="px-[clamp(1.25rem,4.4vw,4rem)] pt-7"><Logo className="h-11 w-auto" /></header>
 
       <div data-dissolve className="px-[clamp(1.25rem,4.4vw,4rem)] pt-14 lg:absolute lg:top-[24%] lg:w-[41%] lg:pt-0">
         <h1 className="text-display">Your bills, checked against what you agreed.</h1>
-        <p className="text-lead mt-6 max-w-[27em] text-soft">Upload your warehouse contract and your bill. Parity finds the charges that don&rsquo;t belong.</p>
+        <p className="text-lead mt-6 max-w-[27em] text-[#3f395c]">Upload your warehouse contract and your bill. Parity finds the charges that don&rsquo;t belong.</p>
         <a data-glass-control href="#evidence" className="mt-8 inline-flex h-15 items-center gap-3 rounded-full px-8 font-medium">
           Check a sample bill <ArrowDown className="size-4.5" />
         </a>
-        <p className="mt-5 text-sm text-soft">Two files to start: your contract and your bill.</p>
+        <p className="mt-5 text-sm text-[#3f395c]">Two files to start: your contract and your bill.</p>
       </div>
 
       <div className="@container relative mx-auto mt-14 w-full max-w-[40rem] px-3 lg:absolute lg:top-[5.5%] lg:right-[2.2%] lg:mt-0 lg:w-[65.5%] lg:max-w-none lg:px-0">
         <div className="relative flex flex-col items-center lg:block lg:aspect-[950/610]">
-          <Card anchor="contract" tilt={-3.5} delay={0.25} className="z-10 mb-3 flex w-[17rem] items-center gap-3 self-start p-3 lg:absolute lg:top-[1%] lg:left-0 lg:w-[31.5%] lg:p-[1.5cqw]">
+          <Card anchor="contract" tilt={-3.5} delay={0.25} className="z-10 mb-3 flex w-[19rem] items-center gap-3 self-start p-3 lg:absolute lg:top-[1%] lg:left-0 lg:w-[31.5%] lg:p-[1.5cqw]">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#bcd7fd] text-[#2467d6]"><FileText className="size-5.5" /></span>
             <span className="min-w-0 flex-1 leading-tight"><b className="font-semibold">Contract matched</b><br /><span className="text-sm text-soft">Pricing clause on page 4</span></span>
             <CheckCircle className="size-6 shrink-0 text-match" />
@@ -169,7 +149,7 @@ export function Hero() {
 
 function Card({ anchor, testId, tilt, delay, tone, className, children }: { anchor: string; testId?: string; tilt: number; delay: number; tone?: Row['status']; className: string; children: React.ReactNode }) {
   return (
-    <div data-anchor={anchor} data-testid={testId} data-tone={tone} className={`pearl rise rounded-[20px] ${className}`} style={{ '--tilt': `${tilt}deg`, animationDelay: `${delay}s` } as React.CSSProperties}>
+    <div data-dissolve data-anchor={anchor} data-testid={testId} data-tone={tone} className={`pearl rise rounded-[20px] ${className}`} style={{ '--tilt': `${tilt}deg`, animationDelay: `${delay}s` } as React.CSSProperties}>
       {children}
     </div>
   );
@@ -178,7 +158,7 @@ function Card({ anchor, testId, tilt, delay, tone, className, children }: { anch
 /** The same bill as real content: read by screen readers, and shown when the glass cannot run. */
 function BillTable() {
   return (
-    <div data-testid="bill-fallback" className="shell pb-32">
+    <div data-dissolve data-testid="bill-fallback" className="shell pb-32">
       <table className="w-full max-w-2xl rounded-2xl bg-paper text-left">
         <caption className="p-4 text-left font-medium">Sample bill, invoice 20931</caption>
         <thead><tr><th className="p-3">Charge</th><th className="p-3">Billed</th><th className="p-3">Agreed</th></tr></thead>

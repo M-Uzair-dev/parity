@@ -5,7 +5,7 @@ import type { Rect, Scene } from '@/glass/GlassScene';
 export const SAMPLE_AUDIT = auditLines(SAMPLE_LINES, SAMPLE_RULES);
 export const LENS_ROWS = 5;
 
-const INK = '#17122b', SOFT = '#5a5474', RED = '#d92d3a', DEEP_RED = '#8f1622', GREEN = '#1b7f50', AMBER = '#b97a00';
+const INK = '#17122b', SOFT = '#5a5474', RED = '#cc2431', DEEP_RED = '#8f1622', GREEN = '#1b7f50', AMBER = '#b97a00';
 const TILT = (-4.5 * Math.PI) / 180;
 const HEADER = 86, ROW = 50;
 
@@ -36,8 +36,8 @@ function grid(box: Rect) {
 /** Where the lens sits, in scene px, when it reads a row. Follows the tilt of the paper. */
 export function lensPosition(box: Rect, row: number): { x: number; y: number; radius: number } {
   const { units, u } = grid(box);
-  const radius = (units < 400 ? 84 : 104) * u;
-  const dx = (units < 400 ? 66 : 12) * u - box.width / 2;
+  const radius = (units < 400 ? 94 : 104) * u;
+  const dx = (units < 400 ? 84 : 12) * u - box.width / 2;
   const dy = (HEADER + ROW * (row + 0.5) + 20) * u - box.height / 2;
   return {
     x: box.x + box.width / 2 + dx * Math.cos(TILT) - dy * Math.sin(TILT),
@@ -64,6 +64,16 @@ export function paintLight(ctx: CanvasRenderingContext2D, { width: W, height: H 
   glow(ctx, W * (wide ? 0.72 : 0.9), H * 0.3, S * 0.42, '120,196,252', 0.95);
   glow(ctx, W * 0.92, H * 0.72, S * 0.36, '150,190,255', 0.7);
   glow(ctx, W * (wide ? 0.4 : 0.2), H * 0.84, S * 0.27, '255,190,140', 0.75);
+
+  if (!wide) {
+    // phones have the words on top of the light, so calm it there
+    const calm = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+    calm.addColorStop(0, 'rgba(246,249,253,.72)');
+    calm.addColorStop(0.65, 'rgba(246,249,253,.55)');
+    calm.addColorStop(1, 'rgba(246,249,253,0)');
+    ctx.fillStyle = calm;
+    ctx.fillRect(0, 0, W, H * 0.5);
+  }
 
   const wave = (points: number[], from: string, to: string, x0: number, y0: number, x1: number, y1: number) => {
     const g = ctx.createLinearGradient(x0 * W, y0 * H, x1 * W, y1 * H);
@@ -173,11 +183,11 @@ export function paintInvoice(ctx: CanvasRenderingContext2D, box: Rect, active: n
 
   if (revealed) {
     const row = ROWS[active]!, tone = { over: DEEP_RED, match: GREEN, review: '#7a4d00' }[row.status];
-    const cx = compact ? 66 : 12;
+    const cx = compact ? 84 : 12;
     band(active, cx - 140, units - 10);
     text(row.line.label, cx, y(active), compact ? 12.5 : 15, 600, tone, sans, 'center');
-    text(row.detail[0], cx, y(active) + 33, 12, 600, INK, sans, 'center');
-    text(row.detail[1], cx, y(active) + 49, 12, 400, SOFT, sans, 'center');
+    text(row.detail[0], cx, y(active) + 33, compact ? 11 : 12, 600, INK, sans, 'center');
+    text(row.detail[1], cx, y(active) + 49, compact ? 11 : 12, 400, SOFT, sans, 'center');
     ctx.restore();
     return;
   }
