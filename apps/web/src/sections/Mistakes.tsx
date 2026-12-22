@@ -19,7 +19,7 @@ export function Mistakes() {
 function Scene({ wide = false, tone, title, text, children }: { wide?: boolean; tone: string; title: string; text: string; children: ReactNode }) {
   return (
     <article className={`flex flex-col overflow-hidden rounded-[28px] lg:h-[27rem] ${tone} ${wide ? 'lg:col-span-7 lg:flex-row-reverse' : 'lg:col-span-5'}`}>
-      <div aria-hidden data-dissolve className="relative h-[18rem] min-w-0 shrink-0 overflow-hidden lg:h-auto lg:flex-1 lg:shrink">{children}</div>
+      <div aria-hidden data-dissolve className="relative h-[18rem] min-w-0 shrink-0 lg:h-auto lg:flex-1 lg:shrink">{children}</div>
       <div data-dissolve className={`p-7 lg:p-8 ${wide ? 'lg:flex lg:w-[17.5rem] lg:flex-col lg:justify-end' : ''}`}>
         <h3 className="text-title">{title}</h3>
         <p className="mt-1.5 max-w-[30em]">{text}</p>
@@ -80,13 +80,13 @@ function MissingFee() {
   const clauses = ['Pick and pack', 'Pallet storage', 'Return handling', 'Inbound receiving'];
   return (
     <>
-      <div className="absolute top-[10%] left-[6%] h-[30rem] w-[19rem] max-w-[76%] -rotate-3 rounded-sm bg-paper p-6 shadow-[0_30px_60px_-24px_rgb(40_60_120/0.5)] sm:p-7">
+      <div className="absolute inset-0 max-lg:overflow-hidden"><div className="absolute top-[10%] left-[6%] h-[30rem] w-[19rem] max-w-[76%] -rotate-3 rounded-sm bg-paper p-6 shadow-[0_30px_60px_-24px_rgb(40_60_120/0.5)] sm:p-7">
         <p className="text-lg font-semibold">Schedule of charges</p>
         <ul className="mt-3 text-[15px]">
           {clauses.map(c => <li key={c} className="flex items-center justify-between border-b border-line py-2">{c}<CheckCircle className="size-4.5 text-match" /></li>)}
           <li className="mt-2 h-9 rounded-md border-[1.5px] border-dashed border-[#c79a2d] bg-review-wash" />
         </ul>
-      </div>
+      </div></div>
       <div data-tone="review" className="pearl absolute right-[5%] bottom-[9%] rotate-3 rounded-2xl px-6 py-4 leading-tight">
         <p className="font-semibold">Account review fee</p>
         <p className="mt-1 text-sm text-review">No contract basis</p>

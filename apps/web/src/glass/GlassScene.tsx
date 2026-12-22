@@ -26,6 +26,7 @@ type Props = {
   hasReveal?: boolean;
   /** Called after every layout change, before drawing. */
   onLayout?: (scene: Scene) => void;
+  /** Always there for screen readers. Seen only when the glass cannot run, so the page never changes height while loading. */
   fallback?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -156,7 +157,7 @@ export function GlassScene({ paint, paintPlain, hasReveal = false, onLayout, fal
     <section ref={root} data-scene={mode} className={`group/scene relative isolate ${className}`} {...rest}>
       <canvas ref={canvasRef} aria-hidden data-dissolve className="absolute inset-0 -z-10 size-full opacity-0 transition-opacity duration-500 group-data-[scene=webgl]/scene:opacity-100" />
       {children}
-      {fallback && <div className="group-data-[scene=webgl]/scene:sr-only">{fallback}</div>}
+      {fallback && <div className="sr-only group-data-[scene=none]/scene:not-sr-only">{fallback}</div>}
     </section>
   );
 }

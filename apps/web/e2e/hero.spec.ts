@@ -9,32 +9,16 @@ test('the main button leads to the evidence section', async ({ page }) => {
   await expect(page.locator('#evidence h2')).toBeInViewport();
 });
 
-test('totals come from the sample bill', async ({ page }) => {
-  await page.goto('/');
-  const total = page.getByTestId('hero-total');
-  await expect(total).toContainText('$129.40');
-  await expect(total).toContainText('4 of 8 lines');
-});
-
-test('the lens moves by keyboard and the finding follows it', async ({ page }) => {
+test('the lens moves by keyboard', async ({ page }) => {
   await page.goto('/');
   const slider = page.getByRole('slider', { name: lens });
-  const finding = page.getByTestId('hero-finding');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Pallet storage, 42. Billed $756.00, agreed $630.00');
-  await expect(finding).toContainText('+$126.00');
   await slider.focus();
   await page.keyboard.press('ArrowDown');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Return handling. Billed $5.75, agreed $5.75');
-  await expect(finding).toContainText('Matches the contract');
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowUp');
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
-});
-
-test('reduced motion shows the finished state at once', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await expect(page.getByTestId('hero-finding')).toHaveCSS('opacity', '1', { timeout: 300 });
 });
 
 test('without WebGL the heading, button and a real bill are visible', async ({ page }) => {

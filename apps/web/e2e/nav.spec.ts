@@ -59,7 +59,7 @@ test('no running text sits behind a label', async ({ page }) => {
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         if (!n.textContent!.trim()) continue;
         const el = n.parentElement!;
-        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest('.sr-only')) continue;
+        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest('.sr-only, [data-scene="webgl"] [data-testid="bill-fallback"]')) continue;
         const range = document.createRange(); range.selectNodeContents(n);
         const hit = [...range.getClientRects()].some(r => r.right > bar.left + 20 && r.left < bar.right - 20 && r.bottom > bar.top + 12 && r.top < bar.bottom - 12);
         if (!hit) continue;
