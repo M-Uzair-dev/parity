@@ -16,7 +16,7 @@ export function NewContract() {
   return (
     <>
       <Heading back={{ href: '/app/contracts', label: 'Contracts' }} title="Add a contract" lead="Upload the agreement or the price list your warehouse gave you." />
-      <form onSubmit={e => { e.preventDefault(); send.mutate(); }} className="panel grid max-w-2xl gap-6 p-6 sm:p-9">
+      <form onSubmit={e => { e.preventDefault(); send.mutate(); }} className="panel grid max-w-2xl gap-6 *:min-w-0 p-6 sm:p-9">
         <Field label="Warehouse company">{id => <input id={id} className="field" value={vendor} onChange={e => setVendor(e.target.value)} placeholder="Northdock Fulfilment" autoComplete="off" />}</Field>
         <FileBox label="Contract" hint="PDF with selectable text, up to 10 MB" accept="application/pdf,.pdf" file={file} onFile={setFile} />
         <p className="rounded-2xl bg-review-wash px-4 py-3 text-[15px] text-[#5e3d00]">Please do not upload real contracts. This is a portfolio project, and the free AI service may keep what it reads.</p>

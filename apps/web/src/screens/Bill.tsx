@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { describeTerms, formatMoney } from '@parity/pricing';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle, Download, Search } from '@/components/icons';
@@ -85,11 +85,12 @@ function Lines({ bill }: { bill: BillDetail }) {
           <label className="relative"><span className="sr-only">Search lines</span><Search className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-soft" /><input type="search" value={typed} onChange={e => setTyped(e.target.value)} placeholder="Label or order" className="field min-h-10! w-44 py-1! pl-10! text-[15px]!" /></label>
         </div>
         {error && <div className="mt-4"><Problem>{error.message}</Problem></div>}
-        <ul className="mt-4" aria-label="Bill lines">{data?.rows.map(row => <Row key={row.id} row={row} on={row.id === line?.id} pick={() => setPicked(row.id)} />)}</ul>
+        <ul className="mt-4" aria-label="Bill lines">{data?.rows.map(row => <Row key={row.id} row={row} on={row.id === line?.id} pick={() => setPicked(row.id)}>{row.id === line?.id && <Proof line={row} contractId={bill.contractId} />}</Row>)}</ul>
         {data && !data.rows.length && <p className="px-3 py-8 text-soft">{search ? `No lines match "${search}".` : 'No lines here.'}</p>}
         {data && data.pages > 1 && <div className="mt-4 flex items-center justify-between px-2"><p className="text-[15px] text-soft">Page {page + 1} of {data.pages}, {count(data.total, 'line')}</p><div className="flex gap-1"><button type="button" aria-label="Previous page" disabled={!page} onClick={() => setPage(p => p - 1)} className="grid size-11 place-items-center rounded-full hover:bg-mist disabled:opacity-30"><ArrowLeft className="size-5" /></button><button type="button" aria-label="Next page" disabled={page + 1 >= data.pages} onClick={() => setPage(p => p + 1)} className="grid size-11 place-items-center rounded-full hover:bg-mist disabled:opacity-30"><ArrowRight className="size-5" /></button></div></div>}
       </div>
-      {line && <Proof line={line} contractId={bill.contractId} />}
+      {/* Beside the list when there is room, otherwise under the chosen line. */}
+      <div className="max-lg:hidden lg:contents">{line && <Proof line={line} contractId={bill.contractId} />}</div>
     </section>
   );
 }
@@ -97,12 +98,12 @@ function Lines({ bill }: { bill: BillDetail }) {
 const difference = (line: LineRow) => { const d = line.finding?.difference; return line.total < 0 ? 'Credit' : !line.finding ? 'Correct' : d == null ? 'Review' : d > 0 ? `+${formatMoney(d)}` : `${formatMoney(-d)} under`; };
 const colour = (line: LineRow) => { const d = line.finding?.difference; return !line.finding ? 'text-match' : d == null ? 'text-review' : d > 0 ? 'font-medium text-over' : 'text-[#1c66a3]'; };
 
-function Row({ row, on, pick }: { row: LineRow; on: boolean; pick: () => void }) {
+function Row({ row, on, pick, children }: { row: LineRow; on: boolean; pick: () => void; children: ReactNode }) {
   return (
     <li><button type="button" aria-pressed={on} onClick={pick} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 rounded-xl px-3 py-2.5 text-left hover:bg-mist aria-pressed:bg-[#f3f4ff] aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-[#b5abf6] sm:grid-cols-[1fr_6rem_7rem]">
       <span className="min-w-0"><span className="block truncate leading-tight font-medium">{row.label}</span><span className="text-sm text-soft">Line {row.position}{row.orderId && `, order ${row.orderId}`}</span></span>
       <span className="amount text-right text-sm max-sm:hidden">{formatMoney(row.total)}</span><span className={`amount text-right text-sm ${colour(row)}`}>{difference(row)}</span>
-    </button></li>
+    </button>{children && <div className="mt-2 mb-4 lg:hidden">{children}</div>}</li>
   );
 }
 

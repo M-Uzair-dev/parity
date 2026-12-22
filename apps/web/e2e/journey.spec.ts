@@ -13,7 +13,8 @@ async function look(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect.soft(violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target).join(' | ')}`), name).toEqual([]);
-  expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('main :is(p, h1, h2, h3, a, button, input, select, textarea, dd, li)')].filter(e => { const { width, right } = e.getBoundingClientRect(); return width > 1 && right > innerWidth + 1; }).map(e => `${e.tagName} ${(e.textContent ?? '').slice(0, 40)}`));
+  expect.soft(cut, `${name} is cut off at the side`).toEqual([]);
 }
 async function readSample(page: Page) {
   await page.goto('/app/contracts/new?sample');
@@ -54,7 +55,7 @@ test('a guest checks a bill, disputes it, gets the credit and keeps the account'
   await shot('05-labels');
   await page.getByRole('button', { name: 'Confirm and check the bill' }).click();
   await expect(page.getByText('$145.16').first()).toBeVisible(slow);
-  await expect(page.getByTestId('line-proof')).toContainText('$630.00');
+  await expect(page.getByTestId('line-proof').filter({ visible: true })).toContainText('$630.00');
   await shot('06-results');
 
   const bill = page.url().split('/').at(-1);
@@ -85,7 +86,8 @@ test('a guest checks a bill, disputes it, gets the credit and keeps the account'
   await page.getByLabel('Email').fill(`test-${Date.now()}@example.com`);
   await page.getByLabel('Password').fill('a long password');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByText('Test Person')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Save your work' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '20931', exact: true })).toBeVisible();
   expect(problems).toEqual([]);
 

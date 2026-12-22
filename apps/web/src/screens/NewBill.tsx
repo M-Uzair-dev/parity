@@ -16,7 +16,7 @@ function ColumnPicker<S extends Spec>({ title, spec, sheet, onChange }: { title:
   return (
     <details open={open} onToggle={e => setOpen(e.currentTarget.open)} className="rounded-2xl bg-mist px-5 py-3.5">
       <summary className="cursor-pointer font-medium">{title}: {missing.length ? <span className="text-[#a3101d]">choose {missing.join(' and ').toLowerCase()}</span> : <span className="font-normal text-soft">all needed columns found</span>}</summary>
-      <div className="mt-4 mb-2 grid gap-4 sm:grid-cols-2">{Object.entries(spec).map(([key, s]) => (
+      <div className="mt-4 mb-2 grid gap-4 *:min-w-0 sm:grid-cols-2">{Object.entries(spec).map(([key, s]) => (
         <Field key={key} label={s.required ? s.title : `${s.title} (optional)`}>{id => <select id={id} className="field" value={(sheet.columns as Record<string, string>)[key] ?? ''} onChange={e => onChange({ ...sheet, columns: { ...sheet.columns, [key]: e.target.value || undefined } })}><option value="">{s.required ? 'Choose a column' : 'Not in this file'}</option>{sheet.headers.map(h => <option key={h}>{h}</option>)}</select>}</Field>
       ))}</div>
     </details>
@@ -66,14 +66,14 @@ export function NewBill() {
   return (
     <>
       {head}
-      <form onSubmit={e => { e.preventDefault(); send.mutate(); }} className="panel grid max-w-3xl gap-6 p-6 sm:p-9">
+      <form onSubmit={e => { e.preventDefault(); send.mutate(); }} className="panel grid max-w-3xl gap-6 *:min-w-0 p-6 sm:p-9">
         {ready.length > 1 && <Field label="Contract">{id => <select id={id} className="field" value={contract.id} onChange={e => setChosen(e.target.value)}>{ready.map(c => <option key={c.id} value={c.id}>{c.vendor.name}</option>)}</select>}</Field>}
-        <div className="grid gap-6 sm:grid-cols-2"><Field label="Invoice number">{id => <input id={id} className="field" autoComplete="off" value={number} onChange={e => setNumber(e.target.value)} />}</Field><Field label="Invoice date">{id => <input id={id} type="date" className="field" value={date} onChange={e => setDate(e.target.value)} />}</Field></div>
-        <div className="grid gap-3">
+        <div className="grid gap-6 *:min-w-0 sm:grid-cols-2"><Field label="Invoice number">{id => <input id={id} className="field" autoComplete="off" value={number} onChange={e => setNumber(e.target.value)} />}</Field><Field label="Invoice date">{id => <input id={id} type="date" className="field" value={date} onChange={e => setDate(e.target.value)} />}</Field></div>
+        <div className="grid gap-3 *:min-w-0">
           <FileBox label="Bill" hint="CSV file, one charge per row" accept=".csv,text/csv" file={bill?.file ?? null} onFile={f => read(BILL_COLUMNS, f, contract.vendor.billColumns, setBill)} />
           {bill && <ColumnPicker key={bill.file.name + bill.file.size} title="Bill columns" spec={BILL_COLUMNS} sheet={bill} onChange={setBill} />}
         </div>
-        <div className="grid gap-3">
+        <div className="grid gap-3 *:min-w-0">
           <FileBox optional label="Order file" hint="CSV with each order and its item count. Finds wrong quantities" accept=".csv,text/csv" file={orders?.file ?? null} onFile={f => read(ORDER_COLUMNS, f, contract.vendor.orderColumns, setOrders)} />
           {orders && <ColumnPicker key={orders.file.name + orders.file.size} title="Order columns" spec={ORDER_COLUMNS} sheet={orders} onChange={setOrders} />}
         </div>

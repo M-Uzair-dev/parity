@@ -19,8 +19,9 @@ describe('what the AI reads is checked against the contract', () => {
   test('a percentage of a missing charge is not trusted', () => expect(read({ type: 'percentage', percent: '15', appliesTo: ['freight'] }).status).toBe('unsupported'));
   test('an unclear tier becomes a question whose options are complete rules', () => {
     const tiers = [{ upTo: 100, price: '$1.10' }, { upTo: null, price: '$0.95' }], { problem: _p, question: _q, charge: _c, name: _n, sourceQuote: _s, page: _g, ...priced } = form({ type: 'tiered', price: null, unit: 'label', tiers });
-    const rule = read({ ...priced, sourceQuote: 'Labels cost $1.10 up to 100 a month, then $0.95.', question: { text: 'Which?', options: [{ label: 'Extra only', rule: { ...priced, tierMode: 'marginal' } }, { label: 'All', rule: { ...priced, tierMode: 'all_units' } }] } });
+    const rule = read({ ...priced, sourceQuote: 'Labels cost $1.10 up to 100 a month, then $0.95.', question: { text: 'Which?', options: [{ label: 'Marginal: only the extra ones', rule: { ...priced, tierMode: 'marginal' } }, { label: 'All', rule: { ...priced, tierMode: 'all_units' } }] } });
     expect(rule.status).toBe('needs_answer');
+    expect(rule.question!.options[0]!.label).toBe('Only the extra ones');
     expect(rule.question!.options.map(o => o.terms.type === 'tiered' && o.terms.tierMode)).toEqual(['marginal', 'all_units']);
   });
   test('numbers are matched whole', () => expect([hasNumber('$12.50', '2.50'), hasNumber('$1,250.00', '1250'), hasNumber('$2.5', '2.50')]).toEqual([false, true, true]));

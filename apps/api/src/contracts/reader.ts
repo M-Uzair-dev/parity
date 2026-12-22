@@ -25,10 +25,13 @@ Rules:
 - sourceQuote must be copied word for word from one page, and must contain every price in the rule. For a table, copy the whole row as one line. For tiers spread over several rows, copy all those rows in order.
 - Copy prices as written. Never calculate, convert or guess.
 - Read footnotes and exceptions. If one changes a price for some cases only, add it as a separate unsupported entry, with a charge key of its own, and keep the main rule.
-- Ask a question only when a clause can fairly be read in two or more ways that lead to different totals. The usual case is a tiered price that does not say whether the lower price covers all units or only those above the limit. If the text does say, do not ask. Give each option the complete rule it leads to, and a label in everyday words that says what happens, such as "Only the labels after the first 100 cost $0.95".
+- Ask a question only when a clause can fairly be read in two or more ways that lead to different totals. The usual case is a tiered price that does not say whether the lower price covers all units or only those above the limit. If the text does say, do not ask. Give each option the complete rule it leads to, and a label in everyday words that says what happens, such as "Only the labels after the first 100 cost $0.95". Never use the words marginal, tier or all units in it.
 - Skip payment terms, interest or fees for paying late, insurance limits, liability caps and anything else that is not a price for a service.`;
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'other';
+
+/** "Marginal: first 100 cost $1.10" becomes "First 100 cost $1.10". */
+const plainLabel = (label: string) => { const text = label.trim().replace(/^(marginal|all[ _]units|tiered|incremental)\s*(\([^)]*\))?\s*[:-]\s*/i, ''); return text.charAt(0).toUpperCase() + text.slice(1); };
 
 /** Checks one filled form against the contract itself. Whatever fails the check goes to a person. */
 export function verify(form: RuleFormValue, pages: string[], charges: string[]): ReadRule {
@@ -42,7 +45,7 @@ export function verify(form: RuleFormValue, pages: string[], charges: string[]):
   try {
     if (form.type === 'unsupported' && !form.question) return failed(form.problem?.trim() || 'This clause does not fit any price type.');
     if (form.question) {
-      const options = form.question.options.map(o => ({ label: o.label.trim(), ...priced(o.rule) }));
+      const options = form.question.options.map(o => ({ label: plainLabel(o.label), ...priced(o.rule) }));
       const different = new Set(options.map(o => JSON.stringify([o.terms, o.effectiveFrom, o.effectiveTo]))).size;
       if (options.length >= 2 && different === options.length) return { ...base, status: 'needs_answer', problem: null, question: { text: form.question.text.trim(), options } };
     }
