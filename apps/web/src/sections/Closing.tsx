@@ -59,7 +59,7 @@ export function Closing() {
     if (!w) return;
     DROPS.forEach(([x, y, r], i) => {
       const radius = r * w.height;
-      scene.current?.setBody(`drop${i}`, { ...PRESETS.bead, x: w.x + x * w.width, y: w.y + y * w.height, halfWidth: radius, halfHeight: radius * 0.94, radius: radius * 0.94, bezel: radius, height: radius * 0.72, merge: radius * 0.5 });
+      scene.current?.setBody(`drop${i}`, { ...PRESETS.bead, x: w.x + x * w.width, y: w.y + y * w.height, halfWidth: radius, halfHeight: radius * 0.94, radius: radius * 0.94, bezel: radius * 0.94, height: radius * 0.72 });
     });
     wake.current();
   }, []);
@@ -71,7 +71,7 @@ export function Closing() {
       const radius = (layout.current?.rect('word')?.height ?? 0) * FREE[2];
       if (!radius) return;
       const stretch = Math.min(Math.hypot(at.vx, at.vy) / 110, 0.18) * (Math.abs(at.vx) > Math.abs(at.vy) ? 1 : -1);
-      scene.current?.setBody('free', { ...PRESETS.bead, x: at.x, y: at.y, halfWidth: radius * (1 + stretch), halfHeight: radius * (1 - stretch), radius: radius * (1 - Math.abs(stretch)), bezel: radius, height: radius * 0.68, merge: radius * 0.4 });
+      scene.current?.setBody('free', { ...PRESETS.bead, x: at.x, y: at.y, halfWidth: radius * (1 + stretch), halfHeight: radius * (1 - stretch), radius: radius * (1 - Math.abs(stretch)), bezel: radius * (1 - Math.abs(stretch)), height: radius * 0.68 });
     }, { stiffness: 0.035, damping: 0.84, onRest: () => setMoving(false) });
     wake.current = () => {
       const h = home();

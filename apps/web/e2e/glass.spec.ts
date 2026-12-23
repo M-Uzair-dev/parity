@@ -40,3 +40,12 @@ test('the lens magnifies between 1.15x and 1.5x at its centre', async ({ page })
   expect(zoom).toBeGreaterThan(1.15);
   expect(zoom).toBeLessThan(1.5);
 });
+
+for (const [name, y] of [['two-drops', 150], ['drop-and-button', 118]] as const) {
+  test(`joined shapes are one lens: ${name}`, async ({ page }) => {
+    // along a line through both shapes, neighbouring pixels must look at neighbouring places
+    const seen = (await read(page, name, Array.from({ length: 190 }, (_, i) => [90 + i, y] as [number, number]))).map(c => luma(c) * 400);
+    const jumps = seen.slice(1).map((x, i) => Math.abs(x - seen[i]!));
+    expect(Math.max(...jumps)).toBeLessThan(9);
+  });
+}

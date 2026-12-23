@@ -24,7 +24,7 @@ function lightLayer(width: number, height: number, radius: number): string {
   if (!glass) return '';
   const w = width + MARGIN * 2, h = height + MARGIN * 2;
   glass.resize(w, h, Math.min(devicePixelRatio, 2));
-  glass.setBodies([{ x: w / 2, y: h / 2, halfWidth: width / 2, halfHeight: height / 2, radius, reveal: 0, merge: 0, ...SHAPE }]);
+  glass.setBodies([{ x: w / 2, y: h / 2, halfWidth: width / 2, halfHeight: height / 2, radius, reveal: 0, ...SHAPE }]);
   glass.render();
   const url = canvas.toDataURL();
   glass.dispose();

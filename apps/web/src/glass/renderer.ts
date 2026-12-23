@@ -25,7 +25,9 @@ export function uploadTexture(gl: WebGL2RenderingContext, texture: WebGLTexture,
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 }
 
-const UNIFORMS = ['uBase', 'uRevealed', 'uSize', 'uDpr', 'uCount', 'uOverlay', 'uBox', 'uShape', 'uMix'] as const;
+/** How gradually shapes join, as a share of the thickest one. Higher is softer. */
+const BLEND = 0.25;
+const UNIFORMS = ['uBase', 'uRevealed', 'uSize', 'uDpr', 'uCount', 'uOverlay', 'uBox', 'uShape', 'uReveal', 'uBlend'] as const;
 
 /** Draws clear glass over a backdrop, or only its light and shade when `overlay` is set. No React in here. */
 export class GlassRenderer {
@@ -83,7 +85,8 @@ export class GlassRenderer {
     if (bodies.length) {
       gl.uniform4fv(at.uBox, bodies.flatMap(b => [b.x, b.y, b.halfWidth, b.halfHeight]));
       gl.uniform4fv(at.uShape, bodies.flatMap(b => [b.radius, b.bezel, b.height, b.profile]));
-      gl.uniform2fv(at.uMix, bodies.flatMap(b => [b.reveal, b.merge]));
+      gl.uniform1fv(at.uReveal, bodies.map(b => b.reveal));
+      gl.uniform1f(at.uBlend, BLEND * Math.max(...bodies.map(b => b.height)) ** 2);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

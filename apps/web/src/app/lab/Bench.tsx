@@ -12,13 +12,19 @@ const W = 400, H = 300;
 const PANE: Body = { x: 200, y: 150, halfWidth: 110, halfHeight: 32, radius: 32, ...PRESETS.control };
 const LENS: Body = { x: 200, y: 150, halfWidth: 108, halfHeight: 108, radius: 108, ...PRESETS.lens, reveal: 0 };
 
-const CASES: Record<string, { body: Body; paint(ctx: CanvasRenderingContext2D): void }> = {
-  'flat-mist': { body: PANE, paint: ctx => fill(ctx, '#f1f5f8') },
-  'flat-ink': { body: PANE, paint: ctx => fill(ctx, '#17122b') },
-  'flat-sky': { body: PANE, paint: ctx => fill(ctx, '#7fd0fb') },
-  stripes: { body: PANE, paint: ctx => { fill(ctx, '#fff'); ctx.fillStyle = '#000'; for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 2, H); } },
-  grid: { body: PANE, paint: ctx => { fill(ctx, '#fff'); ctx.fillStyle = '#17122b'; for (let y = 0; y < H; y += 12) for (let x = y % 24; x < W; x += 24) ctx.fillRect(x, y, 12, 12); } },
-  ruler: { body: LENS, paint: ctx => { const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#000'); g.addColorStop(1, '#fff'); fill(ctx, g); } },
+const drop = (x: number, y: number, r: number): Body => ({ ...PRESETS.bead, x, y, halfWidth: r, halfHeight: r, radius: r, bezel: r, height: r * 0.7 });
+/** Brightness gives the position being looked at. */
+const ruler = (ctx: CanvasRenderingContext2D) => { const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#000'); g.addColorStop(1, '#fff'); fill(ctx, g); };
+
+const CASES: Record<string, { bodies: Body[]; paint(ctx: CanvasRenderingContext2D): void }> = {
+  'flat-mist': { bodies: [PANE], paint: ctx => fill(ctx, '#f1f5f8') },
+  'flat-ink': { bodies: [PANE], paint: ctx => fill(ctx, '#17122b') },
+  'flat-sky': { bodies: [PANE], paint: ctx => fill(ctx, '#7fd0fb') },
+  stripes: { bodies: [PANE], paint: ctx => { fill(ctx, '#fff'); ctx.fillStyle = '#000'; for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 2, H); } },
+  grid: { bodies: [PANE], paint: ctx => { fill(ctx, '#fff'); ctx.fillStyle = '#17122b'; for (let y = 0; y < H; y += 12) for (let x = y % 24; x < W; x += 24) ctx.fillRect(x, y, 12, 12); } },
+  ruler: { bodies: [LENS], paint: ruler },
+  'two-drops': { bodies: [drop(145, 150, 100), drop(262, 150, 62)], paint: ruler },
+  'drop-and-button': { bodies: [drop(140, 160, 100), { ...PANE, x: 250, y: 110, halfWidth: 80, halfHeight: 30, radius: 30 }], paint: ruler },
 };
 function fill(ctx: CanvasRenderingContext2D, style: string | CanvasGradient) { ctx.fillStyle = style; ctx.fillRect(0, 0, W, H); }
 
@@ -36,7 +42,7 @@ export function Bench({ name }: { name: string }) {
       glass.resize(W, H, 1);
       glass.setBase(page);
       glass.setRevealed(page);
-      const draw = (on: boolean) => { glass.setBodies(on ? [scene.body] : []); glass.render(); };
+      const draw = (on: boolean) => { glass.setBodies(on ? scene.bodies : []); glass.render(); };
       window.__lab = {
         read(points, on) {
           draw(on);

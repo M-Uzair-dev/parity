@@ -6,7 +6,6 @@ export type Body = {
   height: number;                       // thickness at the top of the curve
   profile: number;                      // 2 is a sphere, 3.5 is flatter with a tight edge
   reveal: 0 | 1;                        // 1 shows the second backdrop through the glass
-  merge: number;                        // how far away it starts to flow into its neighbours
 };
 
 export const MAX_BODIES = 6;
@@ -15,10 +14,10 @@ export const IOR = { red: 1.405, green: 1.425, blue: 1.45 };
 export const GAP = 46;
 
 export const PRESETS = {
-  lens: { bezel: 108, height: 66, profile: 2, reveal: 1, merge: 24 },
-  bead: { bezel: 22, height: 18, profile: 2, reveal: 0, merge: 24 },
-  control: { bezel: 26, height: 24, profile: 3.5, reveal: 0, merge: 0 },
-} as const satisfies Record<string, Pick<Body, 'bezel' | 'height' | 'profile' | 'reveal' | 'merge'>>;
+  lens: { bezel: 108, height: 66, profile: 2, reveal: 1 },
+  bead: { bezel: 22, height: 18, profile: 2, reveal: 0 },
+  control: { bezel: 26, height: 24, profile: 3.5, reveal: 0 },
+} as const satisfies Record<string, Pick<Body, 'bezel' | 'height' | 'profile' | 'reveal'>>;
 
 export function sdRoundBox(px: number, py: number, b: Pick<Body, 'x' | 'y' | 'halfWidth' | 'halfHeight' | 'radius'>): number {
   const qx = Math.abs(px - b.x) - b.halfWidth + b.radius;
