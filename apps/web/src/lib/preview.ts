@@ -32,6 +32,12 @@ function decode(bytes: ArrayBuffer): { text: string; plain: boolean } {
   catch { return { text: new TextDecoder('windows-1252').decode(bytes), plain: false }; }
 }
 
+/** The separator that splits the first line best. */
+const usualMark = (text: string) => { const first = text.split(/\r?\n/).find(l => l.trim()) ?? ''; return MARKS.reduce((a, b) => (first.split(b).length > first.split(a).length ? b : a)); };
+
+/** Every row of a table from `readTable`, with the column names first. */
+export async function allRows(file: File): Promise<string[][]> { const { text } = decode(await file.arrayBuffer()); return csvRows(text, usualMark(text)); }
+
 /** Excel keeps 0.35 x 3 as 1.0499999999999998, so numbers are cut to the four decimals money can have. */
 const cell = (value: unknown) => (value == null ? '' : value instanceof Date ? value.toISOString().slice(0, 10) : typeof value === 'number' ? String(Number(value.toFixed(4))) : String(value).trim());
 
@@ -44,9 +50,9 @@ export async function readTable(file: File, spec: typeof BILL_COLUMNS | typeof O
     const sheets = (await readExcel(file)).map(s => s.data.map(r => r.map(cell)).filter(r => r.some(Boolean)));
     rows = sheets.reduce((a, b) => (known(b) > known(a) ? b : a), sheets[0] ?? []);
   } else {
-    const { text, plain } = decode(await file.arrayBuffer()), first = text.split(/\r?\n/).find(l => l.trim()) ?? '';
+    const { text, plain } = decode(await file.arrayBuffer());
     // the first line shows the separator, unless it is only a title
-    const usual = MARKS.reduce((a, b) => (first.split(b).length > first.split(a).length ? b : a)), top = (m: string) => csvRows(text, m, 45);
+    const usual = usualMark(text), top = (m: string) => csvRows(text, m, 45);
     const mark = MARKS.reduce((a, b) => (known(top(b)) > known(top(a)) ? b : a), usual);
     same = plain && mark === usual && headerRow(top(mark), spec) === 0;
     rows = same ? top(mark) : csvRows(text, mark);

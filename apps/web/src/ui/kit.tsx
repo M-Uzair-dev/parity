@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle, Close, FileText, Upload } from '@/components/icons';
 import { DomGlass } from '@/glass/DomGlass';
 import type { Tone } from '@/lib/words';
+import { FileView } from './FileView';
 
 export function Heading({ title, lead, back, children }: { title: ReactNode; lead?: ReactNode; back?: { href: string; label: string }; children?: ReactNode }) {
   return (
@@ -50,25 +51,29 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   return <div><label htmlFor={id} className="mb-1.5 block font-medium">{label}</label>{children(id, hintId)}{hint && <p id={hintId} className="mt-1.5 text-sm text-soft">{hint}</p>}</div>;
 }
 
-/** A file box that takes a click or a drop. */
+/** A file box that takes a click or a drop. A chosen file can be opened to see what is in it. */
 export function FileBox({ label, hint, accept, file, onFile, optional = false }: { label: string; hint: string; accept: string; file: File | null; onFile: (f: File | null) => void; optional?: boolean }) {
-  const input = useRef<HTMLInputElement>(null), id = useId();
+  const input = useRef<HTMLInputElement>(null), id = useId(), [viewing, setViewing] = useState(false);
   return (
+    <>
     <div onDragOver={e => { e.preventDefault(); e.currentTarget.dataset.over = ''; }} onDragLeave={e => { delete e.currentTarget.dataset.over; }}
       onDrop={e => { e.preventDefault(); delete e.currentTarget.dataset.over; const f = e.dataTransfer.files[0]; if (f) onFile(f); }}
       className="relative flex min-h-28 items-center gap-4 rounded-[20px] border-[1.5px] border-dashed border-[#8f8bb0] bg-[#f7f8fd] group p-5 transition-[background-color,border-color,scale] duration-200 hover:border-[#6f69a3] hover:bg-[#f2f3fd] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 data-over:scale-[1.012] data-over:border-ink data-over:bg-[#ece9ff]">
-      <span key={file ? file.name : ''} className={`${file ? 'pop' : 'transition-transform duration-200 group-hover:-translate-y-0.5'} grid size-12 shrink-0 place-items-center rounded-full bg-paper shadow-[0_6px_16px_-6px_rgb(70_70_150/0.35)]`}>{file ? <FileText className="size-6" /> : <Upload className="size-6" />}</span>
+      <span key={file ? file.name : ''} className={`${file ? 'pop max-sm:hidden' : 'transition-transform duration-200 group-hover:-translate-y-0.5'} grid size-12 shrink-0 place-items-center rounded-full bg-paper shadow-[0_6px_16px_-6px_rgb(70_70_150/0.35)]`}>{file ? <FileText className="size-6" /> : <Upload className="size-6" />}</span>
       <div className="min-w-0 flex-1">
-        <label htmlFor={id} className="font-medium after:absolute after:inset-0 after:cursor-pointer">{label}{optional && <span className="font-normal text-soft"> (optional)</span>}</label>
+        <label htmlFor={id} className="font-medium after:absolute after:inset-0 after:cursor-pointer">{label}{optional && !file && <span className="font-normal text-soft"> (optional)</span>}</label>
         <p className="truncate text-[15px] text-soft">{file ? file.name : hint}</p>
       </div>
       <input ref={input} id={id} type="file" accept={accept} className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
-      {file && <button type="button" aria-label={`Remove ${file.name}`} onClick={() => { onFile(null); if (input.current) input.current.value = ''; }} className="relative tap z-10 grid size-10 place-items-center rounded-full hover:bg-[#e6e6f5]"><Close className="size-5" /></button>}
+      {file && <button type="button" aria-label={`Open ${file.name}`} onClick={() => setViewing(true)} className="btn relative z-10 min-h-10! shrink-0 px-4! text-[15px]!">Open</button>}
+      {file && <button type="button" aria-label={`Remove ${file.name}`} onClick={() => { onFile(null); if (input.current) input.current.value = ''; }} className="relative tap z-10 -ml-2 grid size-10 shrink-0 place-items-center rounded-full hover:bg-[#e6e6f5]"><Close className="size-5" /></button>}
     </div>
+    <Dialog wide open={viewing && !!file} onClose={() => setViewing(false)} title={file?.name ?? label}>{file && <FileView file={file} />}</Dialog>
+    </>
   );
 }
 
-export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Dialog({ open, onClose, title, wide = false, children }: { open: boolean; /** For documents and tables */ wide?: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
   // The content stays until the window has faded out.
   const [kept, setKept] = useState(open), last = useRef(children);
@@ -81,8 +86,8 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
     return () => clearTimeout(timer);
   }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} className="w-[min(34rem,100%-2rem)] rounded-[28px] bg-paper p-0 text-ink">
-      {(open || kept) && <div inert={!open} className="p-6 sm:p-8"><div className="mb-5 flex items-start justify-between gap-4"><h2 id={id} className="text-title">{title}</h2><button type="button" aria-label="Close" onClick={onClose} className="-mt-1.5 -mr-2 tap grid size-10 shrink-0 place-items-center rounded-full hover:bg-mist"><Close className="size-5" /></button></div>{open ? children : last.current}</div>}
+    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} className={`${wide ? 'w-[min(60rem,100%-2rem)]' : 'w-[min(34rem,100%-2rem)]'} rounded-[28px] bg-paper p-0 text-ink`}>
+      {(open || kept) && <div inert={!open} className="p-6 sm:p-8"><div className="mb-5 flex items-start justify-between gap-4"><h2 id={id} className="min-w-0 text-title wrap-anywhere">{title}</h2><button type="button" aria-label="Close" onClick={onClose} className="-mt-1.5 -mr-2 tap grid size-10 shrink-0 place-items-center rounded-full hover:bg-mist"><Close className="size-5" /></button></div>{open ? children : last.current}</div>}
     </dialog>
   );
 }
