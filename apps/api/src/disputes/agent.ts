@@ -29,6 +29,9 @@ export type Outcome =
   | { kind: 'leave_out'; findingIds: string[]; amount: Money }
   | { kind: 'reading'; outcome: z.infer<typeof Reading>['outcome']; amount: Money | null; summary: string; answer: { subject: string; body: string } | null };
 
+/** The AI sometimes writes a line break as the two characters \n, which would show up in the email. */
+export const realBreaks = (text: string) => text.replace(/\\r\\n|\\n/g, '\n');
+
 /** Checks what the agent hands in. Returns the reason when it cannot be accepted, so the agent can correct it. */
 export function judge(name: string, args: unknown, facts: Facts, event: DisputeEvent): Outcome | string {
   const reply = event.type === 'reply' ? facts.dispute.messages.find(m => m.id === event.messageId)?.body ?? '' : '';
@@ -45,6 +48,7 @@ export function judge(name: string, args: unknown, facts: Facts, event: DisputeE
   if (name === 'hand_in_draft') {
     const draft = Draft.safeParse(args);
     if (!draft.success) return `Not accepted. ${draft.error.issues[0]!.message}`;
+    draft.data.body = realBreaks(draft.data.body);
     const problem = problemWith(draft.data);
     if (problem) return problem;
     if (event.type === 'created' && facts.total > 0 && !draft.data.body.includes(formatMoney(facts.total, facts.currency))) return `Not accepted. The email must state the total, ${formatMoney(facts.total, facts.currency)}.`;
@@ -65,6 +69,7 @@ export function judge(name: string, args: unknown, facts: Facts, event: DisputeE
     if (outcome === 'accepted' && amount !== null && amount < facts.total) outcome = 'partly_accepted';
     if (outcome === 'partly_accepted' && amount !== null && facts.total > 0 && amount >= facts.total) outcome = 'accepted';
     if (outcome !== 'accepted' && !answer) return 'Not accepted. Write the next email as well.';
+    if (answer) answer.body = realBreaks(answer.body);
     const problem = answer && problemWith(answer);
     return problem || { kind: 'reading', outcome, amount: outcome === 'accepted' ? amount ?? facts.total : outcome === 'partly_accepted' ? amount : null, summary: summary.trim(), answer: outcome === 'accepted' ? null : answer };
   }

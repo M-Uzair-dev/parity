@@ -56,6 +56,10 @@ describe('the agent cannot hand in something untrue', () => {
   const reading = (r: object) => judge('hand_in_reading', { summary: 'ok', amount: null, answer: { subject: 'Re', body: 'Thank you. Please also look at the fuel surcharge on this bill.' }, ...r }, facts, { eventId: 'e', type: 'reply', messageId: 'm' });
   test('"accepted" for less than the total is only part', () => expect(reading({ outcome: 'accepted', amount: '$126.00' })).toMatchObject({ outcome: 'partly_accepted', amount: $('126') }));
   test('a credit the vendor never named is sent back', () => expect(reading({ outcome: 'partly_accepted', amount: '$120.00' })).toContain('does not appear'));
+  test('line breaks the AI wrote as text become real ones, in first emails and in answers', () => {
+    expect(draft('Hello,\\n\\nWe were charged $129.00 too much on this bill.\\nThanks')).toMatchObject({ body: 'Hello,\n\nWe were charged $129.00 too much on this bill.\nThanks' });
+    expect(reading({ outcome: 'refused', answer: { subject: 'Re', body: 'Hello,\\r\\n\\r\\nPlease look at the storage charge on this bill again.' } })).toMatchObject({ answer: { body: 'Hello,\n\nPlease look at the storage charge on this bill again.' } });
+  });
   test('dropping a charge is only ever suggested', () => expect(judge('suggest_leaving_out', { groups: [2] }, facts, { eventId: 'e', type: 'rewrite', note: 'x' })).toEqual({ kind: 'leave_out', findingIds: ['f2'], amount: $('3') }));
   test('the plain email passes the same checks', () => { const t = templateEmail(facts, 'created'); expect(judge('hand_in_draft', t, facts, { eventId: 'e', type: 'created' })).toMatchObject({ kind: 'draft' }); });
 });

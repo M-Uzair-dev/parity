@@ -4,7 +4,7 @@ import { formatMoney, parseMoney, type Currency } from '../pricing';
 import { Db } from '../db';
 import type { DraftSource, Prisma } from '../generated/prisma/client';
 import { Queue, type DisputeEvent } from '../queue';
-import { DisputeAgent, fallback, type Outcome } from './agent';
+import { DisputeAgent, fallback, realBreaks, type Outcome } from './agent';
 import { ATTACHMENTS, gatherFacts, unknownAmounts, type Attachment } from './facts';
 
 const FOLLOW_UP_DAYS = 5;
@@ -38,7 +38,7 @@ export class DisputesService {
       id, status, agreed, recovered, sentAt, remindAt, closedAt, error, proposal, messages, createdAt, events, total: facts.total,
       bill: { id: dispute.billId, number: dispute.bill.number, vendor: dispute.bill.vendor.name, currency: facts.currency, contractId: dispute.bill.contractId },
       groups: facts.groups.map(({ examples, ...g }) => ({ ...g, example: examples[0] })),
-      drafts: drafts.map(d => ({ id: d.id, source: d.source, subject: d.subject, body: d.body, note: d.note, createdAt: d.createdAt, attachments: (d.attachments as Attachment[]).map(key => ({ key, title: ATTACHMENTS[key] })) })),
+      drafts: drafts.map(d => ({ id: d.id, source: d.source, subject: d.subject, body: d.source === 'agent' || d.source === 'rewrite' ? realBreaks(d.body) : d.body, note: d.note, createdAt: d.createdAt, attachments: (d.attachments as Attachment[]).map(key => ({ key, title: ATTACHMENTS[key] })) })),
       unknown: drafts[0] ? unknownAmounts(`${drafts[0].subject}\n${drafts[0].body}`, facts) : [],
     };
   }
