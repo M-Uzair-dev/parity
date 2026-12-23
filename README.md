@@ -2,6 +2,8 @@
 
 Parity checks a warehouse company's bills against the contract. It finds what was overcharged, shows the clause behind every finding, and drafts the emails that ask for the money back.
 
+**[Open Parity](https://parity-henna-pi.vercel.app)** and choose Continue as guest. The free server may need a minute to wake up.
+
 This is a portfolio project. All companies, contracts and bills in it are made up.
 
 ## How it works
