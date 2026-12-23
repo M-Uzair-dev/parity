@@ -40,7 +40,7 @@ Some clauses can be read in two ways. "$1.10 up to 100 labels, then $0.95" doesn
 
 ## Money is a whole number
 
-Amounts are stored as whole numbers of 1/10,000 dollar, so $3.30 is `33000`. Floating point turns 0.1 + 0.2 into 0.30000000000000004, and a tool that argues over $0.25 can't have that. Four decimals are enough for unit prices such as $0.125. Each line is rounded to the cent, half up.
+Amounts are stored as whole numbers of 1/10,000 dollar, pound or euro, so $3.30 is `33000`. Floating point turns 0.1 + 0.2 into 0.30000000000000004, and a tool that argues over $0.25 can't have that. Four decimals are enough for unit prices such as $0.125. Each line is rounded to the cent, half up.
 
 The calculator is plain TypeScript with no database and no AI. It works in a fixed order: single lines, then monthly tiers, then percentages, then minimums, because each step needs the results of the one before. If one input is unknown, whatever depends on it is reported as "cannot be checked".
 

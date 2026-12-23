@@ -1,4 +1,4 @@
-import { BILL_COLUMNS, missingColumns, ORDER_COLUMNS, parseSignedMoney, type Columns, type Money } from '../pricing';
+import { BILL_COLUMNS, currencyIn, CURRENCY_NAME, missingColumns, ORDER_COLUMNS, parseSignedMoney, type Columns, type Currency, type Money } from '../pricing';
 import { parse } from 'csv-parse/sync';
 
 export class BadFile extends Error {}
@@ -16,12 +16,14 @@ function rows(data: Buffer, what: string): Record<string, string>[] {
   return out;
 }
 
-/** Reads YYYY-MM-DD, and slashed dates month first unless the first number can only be a day. */
-export function parseDate(text: string): string | null {
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text), slashed = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})/.exec(text);
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** Reads YYYY-MM-DD, 3 Nov 2026, and slashed dates: month first in the US, day first elsewhere, unless only one order is possible. */
+export function parseDate(text: string, dayFirst = false): string | null {
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text), slashed = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})/.exec(text), named = /^(\d{1,2})[ -]([a-z]{3})[a-z]*[ -](\d{4})\b/i.exec(text);
   let y: number, m: number, d: number;
   if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  else if (slashed) { [m, d, y] = [Number(slashed[1]), Number(slashed[2]), Number(slashed[3])]; if (m > 12) [m, d] = [d, m]; }
+  else if (slashed) { [m, d, y] = [Number(slashed[1]), Number(slashed[2]), Number(slashed[3])]; if (dayFirst) [m, d] = [d, m]; if (m > 12) [m, d] = [d, m]; }
+  else if (named) [y, m, d] = [Number(named[3]), MONTHS.indexOf(named[2]!.toLowerCase()) + 1, Number(named[1])];
   else return null;
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? date.toISOString().slice(0, 10) : null;
@@ -29,11 +31,13 @@ export function parseDate(text: string): string | null {
 const parseQuantity = (text: string) => { const t = text.replace(/,(?=\d{3})/g, ''); return /^-?\d+(\.\d{1,3})?$/.test(t) ? Number(t) : null; };
 
 /** Nothing is skipped silently: a row that cannot be read stops the upload and is named. */
-export function parseBill(data: Buffer, columns: Columns<typeof BILL_COLUMNS>): ParsedLine[] {
+export function parseBill(data: Buffer, columns: Columns<typeof BILL_COLUMNS>, currency: Currency = 'USD'): ParsedLine[] {
   const table = rows(data, 'bill');
   const missing = missingColumns(BILL_COLUMNS, columns);
   if (missing.length) throw new BadFile(`Choose the column for: ${missing.join(', ')}`);
   for (const c of Object.values(columns)) if (c && !(c in table[0]!)) throw new BadFile(`The bill has no column called "${c}"`);
+  const named = currencyIn(`${columns.total} ${table.map(r => r[columns.total!]).join(' ')}`);
+  if (named && named !== currency) throw new BadFile(`This bill is in ${CURRENCY_NAME[named]}, but the contract is in ${CURRENCY_NAME[currency]}. Choose the contract that belongs to it`);
 
   const problems: string[] = [], lines: ParsedLine[] = [];
   table.forEach((row, i) => {
@@ -41,7 +45,7 @@ export function parseBill(data: Buffer, columns: Columns<typeof BILL_COLUMNS>): 
     const label = get('label'), total = parseSignedMoney(get('total')), quantityText = get('quantity'), dateText = get('date');
     // most bills end with a total row, which is not a charge
     if (/^(sub|grand )?\s*total\b/i.test(label) || (!label && !quantityText)) return;
-    const quantity = quantityText === '' && total !== null && total < 0 ? 1 : parseQuantity(quantityText), date = dateText ? parseDate(dateText) : null;
+    const quantity = quantityText === '' && total !== null && total < 0 ? 1 : parseQuantity(quantityText), date = dateText ? parseDate(dateText, currency !== 'USD') : null;
     if (!label) problems.push(`${at} has no description`);
     else if (total === null) problems.push(`${at}: "${get('total')}" is not an amount`);
     else if (quantity === null || (quantity < 0 && total >= 0)) problems.push(`${at}: "${quantityText}" is not a quantity`);

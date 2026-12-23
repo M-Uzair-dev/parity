@@ -1,4 +1,4 @@
-// Money is a whole number of 1/10,000 dollar. Every record leads back to one User.
+// Money is a whole number of 1/10,000 of the contract's currency. Every record leads back to one User.
 
 generator client {
   provider = "prisma-client"
@@ -95,6 +95,8 @@ model Contract {
   userId    String
   vendorId  String
   status    ContractStatus @default(reading)
+  /// USD, GBP or EUR, read from the contract. Its bills use the same one
+  currency  String         @default("USD")
   createdAt DateTime       @default(now())
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   vendor    Vendor         @relation(fields: [vendorId], references: [id], onDelete: Cascade)

@@ -1,10 +1,12 @@
-import { formatMoney, roundToCents, type Money } from './money';
-import { explainPrice, priceFor, priceTiers, ruleOn, type Rule } from './rules';
+import { formatMoney, roundToCents, type Currency, type Money } from './money';
+import { explainPrice, partRule, priceFor, priceTiers, ruleOn, type Part, type Rule } from './rules';
 
 export type BillLine = {
   lineId: string;
   label: string;
   charge: string;
+  /** Set when the line covers only the first item of an order, or only the extra ones. */
+  part?: Part;
   orderId?: string;
   /** YYYY-MM-DD. Decides which version of a price applies. */
   serviceDate?: string;
@@ -33,10 +35,12 @@ export type AuditOptions = {
   date?: string;
   /** Charges whose clause is still unclear, with the reason. They are never priced. */
   unclear?: Record<string, string>;
+  currency?: Currency;
 };
 
 /** Line prices first, then monthly tiers, then percentages, then minimums: each step needs the one before. */
-export function auditLines(lines: BillLine[], rules: Rule[], { date, unclear = {} }: AuditOptions = {}): Audit {
+export function auditLines(lines: BillLine[], rules: Rule[], { date, unclear = {}, currency }: AuditOptions = {}): Audit {
+  const shown = (money: Money) => formatMoney(money, currency);
   const found = new Map<string, Finding>();
   /** What each line should cost. null: unknown, so nothing may be calculated from it. */
   const expected = new Map<string, Money | null>();
@@ -60,13 +64,15 @@ export function auditLines(lines: BillLine[], rules: Rule[], { date, unclear = {
   for (const line of lines) {
     const problem = unclear[line.charge];
     if (problem) { review(line, 'cannot_check', problem); continue; }
-    const rule = ruleOn(rules, line.charge, line.serviceDate ?? date ?? null);
-    if (rule === null) { review(line, 'no_contract_basis', 'No rule in the contract covers this charge'); continue; }
-    if (rule === 'not_in_force') { review(line, 'cannot_check', 'The contract has no price for this charge on that date'); continue; }
-    if (rule === 'conflict') { review(line, 'cannot_check', 'The contract gives two prices for this charge on that date'); continue; }
+    const inForce = ruleOn(rules, line.charge, line.serviceDate ?? date ?? null);
+    if (inForce === null) { review(line, 'no_contract_basis', 'No rule in the contract covers this charge'); continue; }
+    if (inForce === 'not_in_force') { review(line, 'cannot_check', 'The contract has no price for this charge on that date'); continue; }
+    if (inForce === 'conflict') { review(line, 'cannot_check', 'The contract gives two prices for this charge on that date'); continue; }
+    const rule = partRule(inForce, line.part);
 
-    const key = line.orderId ? `${line.orderId}|${line.charge}` : rule.type === 'flat' ? `|${line.charge}|${line.serviceDate ?? ''}` : null;
-    if (key && seen.has(key)) {
+    const key = line.orderId ? `${line.orderId}|${line.charge}|${line.part ?? ''}` : rule.type === 'flat' ? `|${line.charge}|${line.serviceDate ?? ''}` : null;
+    // a line for the whole order already covers its first and its extra items
+    if (key && (seen.has(key) || (line.orderId && line.part && seen.has(`${line.orderId}|${line.charge}|`)))) {
       settle(line, rule, 0, line.orderId ? `Order ${line.orderId} was already billed for this` : 'This fixed fee was already billed', 'duplicate');
       continue;
     }
@@ -74,7 +80,12 @@ export function auditLines(lines: BillLine[], rules: Rule[], { date, unclear = {
 
     if (line.actualQuantity === null) { review(line, 'cannot_check', line.orderId ? `Order ${line.orderId} is not in the order file` : 'The order data for this line is missing', rule.id); continue; }
     if (rule.type === 'tiered' || rule.type === 'percentage' || rule.type === 'minimum') { later.push({ line, rule }); continue; }
-    settle(line, rule, priceFor(rule, line.actualQuantity), explainPrice(rule, line.actualQuantity));
+    const price = priceFor(rule, line.actualQuantity);
+    if (rule.type === 'per_unit' && rule.limit && line.billedQuantity === line.actualQuantity && line.billedTotal > roundToCents(price)) {
+      review(line, 'cannot_check', `The agreed ${shown(price)} only covers up to ${rule.limit}. Check the weight before you dispute this`, rule.id);
+      continue;
+    }
+    settle(line, rule, price, explainPrice(rule, line.actualQuantity, currency));
   }
 
   const tiered = later.filter(({ rule }) => rule.type === 'tiered');
@@ -84,7 +95,7 @@ export function auditLines(lines: BillLine[], rules: Rule[], { date, unclear = {
   for (const t of tiered) {
     if (t.rule.type !== 'tiered') continue;
     const used = before.get(month(t)) ?? 0, quantity = t.line.actualQuantity!;
-    const { amount, working } = priceTiers(t.rule, quantity, used, totals.get(month(t))!);
+    const { amount, working } = priceTiers(t.rule, quantity, used, totals.get(month(t))!, currency);
     before.set(month(t), used + quantity);
     settle(t.line, t.rule, amount, working);
   }
@@ -106,13 +117,13 @@ export function auditLines(lines: BillLine[], rules: Rule[], { date, unclear = {
     if (rule.type !== 'percentage') continue;
     const sum = base(rule.appliesTo, new Set([...percentages, ...minimums]));
     if (sum === null) review(line, 'cannot_check', 'Some of the charges this percentage is based on cannot be checked', rule.id);
-    else settle(line, rule, Math.round((sum * rule.rate) / 10_000), `${rule.rate / 100}% of ${formatMoney(sum)} = ${formatMoney((sum * rule.rate) / 10_000)}`, 'wrong_price');
+    else settle(line, rule, Math.round((sum * rule.rate) / 10_000), `${rule.rate / 100}% of ${shown(sum)} = ${shown((sum * rule.rate) / 10_000)}`, 'wrong_price');
   }
   for (const { line, rule } of later) {
     if (rule.type !== 'minimum') continue;
     const sum = base(rule.appliesTo, new Set(minimums));
     if (sum === null) review(line, 'cannot_check', 'Some of the charges that count towards this minimum cannot be checked', rule.id);
-    else settle(line, rule, Math.max(rule.amount - sum, 0), sum >= rule.amount ? `The other charges already reach ${formatMoney(rule.amount)}` : `${formatMoney(rule.amount)} - ${formatMoney(sum)} = ${formatMoney(rule.amount - sum)}`, 'wrong_price');
+    else settle(line, rule, Math.max(rule.amount - sum, 0), sum >= rule.amount ? `The other charges already reach ${shown(rule.amount)}` : `${shown(rule.amount)} - ${shown(sum)} = ${shown(rule.amount - sum)}`, 'wrong_price');
   }
 
   const findings = lines.flatMap(l => found.get(l.lineId) ?? []);

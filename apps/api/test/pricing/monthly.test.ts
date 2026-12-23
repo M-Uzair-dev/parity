@@ -68,7 +68,7 @@ test('order data replaces the billed quantity only where it can', () => {
 });
 
 test('small rates and credits are read and shown exactly', () => {
-  expect([1250, 25000, 12_345_678].map(formatRate)).toEqual(['$0.125', '$2.50', '$1,234.5678']);
+  expect([1250, 25000, 12_345_678].map(m => formatRate(m))).toEqual(['$0.125', '$2.50', '$1,234.5678']);
   expect(['-12.00', '($1,200.50)', '$-3', '4.10', 'x'].map(parseSignedMoney)).toEqual([$(-12), $(-1200.5), $(-3), $(4.1), null]);
   expect(describeTerms({ type: 'tiered', tierMode: 'marginal', tiers, unit: 'order' })).toBe('$2.50 up to 1,000, $2.20 above 1,000 per order');
 });

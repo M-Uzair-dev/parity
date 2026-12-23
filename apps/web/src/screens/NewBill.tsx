@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { BILL_COLUMNS, guessColumns, missingColumns, ORDER_COLUMNS, type Columns } from '@/pricing';
 import { api, useAction, useLoad, type BillRow, type ContractRow } from '@/lib/api';
-import { readPreview, type FileColumn } from '@/lib/preview';
+import { readTable, type FileColumn, type Table } from '@/lib/preview';
 import { SAMPLE, sampleFile } from '@/lib/samples';
 import { Empty, Field, FileBox, Heading, Loading, Problem } from '@/ui/kit';
 
 type Spec = typeof BILL_COLUMNS | typeof ORDER_COLUMNS;
-type Sheet<S extends Spec> = { file: File; preview: FileColumn[]; columns: Columns<S> };
+type Sheet<S extends Spec> = Table & { columns: Columns<S> };
+const TABLES = '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** The first rows of the file itself, with a choice above each column that says what it is used for. */
 function ColumnPicker<S extends Spec>({ title, spec, sheet, onChange }: { title: string; spec: S; sheet: Sheet<S>; onChange: (s: Sheet<S>) => void }) {
@@ -51,9 +52,9 @@ export function NewBill() {
   const read = async <S extends Spec>(spec: S, file: File | null, saved: Record<string, string>, keep: (s: Sheet<S> | null) => void) => {
     setProblem('');
     if (!file) return keep(null);
-    const preview = await readPreview(file), headers = preview.filter(c => c.usable).map(c => c.name);
-    if (headers.length < 2) { setProblem(`${file.name} does not look like a CSV file with column names in its first row`); return keep(null); }
-    keep({ file, preview, columns: guessColumns(spec, headers, saved as Columns<S>) });
+    const table = await readTable(file, spec).catch(() => null), headers = table?.preview.filter(c => c.usable).map(c => c.name) ?? [];
+    if (!table || headers.length < 2) { setProblem(`${file.name} does not look like an Excel or CSV file with named columns`); return keep(null); }
+    keep({ ...table, columns: guessColumns(spec, headers, saved as Columns<S>) });
   };
   const useSample = async () => {
     const next = SAMPLE.bills.find(s => !bills.data?.some(b => b.number === s.number)) ?? SAMPLE.bills[0]!;
@@ -73,6 +74,7 @@ export function NewBill() {
     const form = new FormData();
     form.set('contractId', contract?.id ?? ''); form.set('number', number); form.set('date', date);
     form.set('columns', JSON.stringify(bill!.columns)); form.set('bill', bill!.file);
+    if (bill!.original) form.set('original', bill!.original);
     if (orders) { form.set('orderColumns', JSON.stringify(orders.columns)); form.set('orders', orders.file); }
     return api<{ id: string }>('POST', '/bills', form);
   }, ({ id }) => router.push(`/app/bills/${id}`));
@@ -89,11 +91,11 @@ export function NewBill() {
         {ready.length > 1 && <Field label="Contract">{id => <select id={id} className="field" value={contract.id} onChange={e => setChosen(e.target.value)}>{ready.map(c => <option key={c.id} value={c.id}>{c.vendor.name}</option>)}</select>}</Field>}
         <div className="grid gap-6 *:min-w-0 sm:grid-cols-2"><Field label="Invoice number">{id => <input id={id} className="field" autoComplete="off" value={number} onChange={e => setNumber(e.target.value)} />}</Field><Field label="Invoice date">{id => <input id={id} type="date" className="field" value={date} onChange={e => setDate(e.target.value)} />}</Field></div>
         <div className="grid gap-3 *:min-w-0">
-          <FileBox label="Bill" hint="CSV file, one charge per row" accept=".csv,text/csv" file={bill?.file ?? null} onFile={f => read(BILL_COLUMNS, f, contract.vendor.billColumns, setBill)} />
+          <FileBox label="Bill" hint="Excel or CSV file, one charge per row" accept={TABLES} file={bill?.file ?? null} onFile={f => read(BILL_COLUMNS, f, contract.vendor.billColumns, setBill)} />
           {bill && <ColumnPicker key={bill.file.name + bill.file.size} title="Bill columns" spec={BILL_COLUMNS} sheet={bill} onChange={setBill} />}
         </div>
         <div className="grid gap-3 *:min-w-0">
-          <FileBox optional label="Order file" hint="CSV with each order and its item count. Finds wrong quantities" accept=".csv,text/csv" file={orders?.file ?? null} onFile={f => read(ORDER_COLUMNS, f, contract.vendor.orderColumns, setOrders)} />
+          <FileBox optional label="Order file" hint="Excel or CSV with each order and its item count. Finds wrong quantities" accept={TABLES} file={orders?.file ?? null} onFile={f => read(ORDER_COLUMNS, f, contract.vendor.orderColumns, setOrders)} />
           {orders && <ColumnPicker key={orders.file.name + orders.file.size} title="Order columns" spec={ORDER_COLUMNS} sheet={orders} onChange={setOrders} />}
         </div>
         <Problem>{problem || send.error?.message}</Problem>

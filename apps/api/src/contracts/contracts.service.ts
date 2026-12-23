@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
+import { currencyIn, type Currency, type Terms } from '../pricing';
 import { Db } from '../db';
 import { Prisma } from '../generated/prisma/client';
 import { fileName, type Upload } from '../http';
@@ -97,8 +98,9 @@ export class ContractsService {
     const { contract } = file;
     try {
       const pages = await readPages(file.data);
+      const currency = file.kind === 'base' ? currencyIn(pages.join('\n')) ?? 'USD' : contract.currency as Currency;
       const old = contract.rules.filter(r => r.fileId !== fileId);
-      const rules = await readRules(pages, file.kind === 'amendment' ? old.map(r => ({ charge: r.charge, name: r.name })) : []);
+      const rules = await readRules(pages, file.kind === 'amendment' ? old.map(r => ({ charge: r.charge, name: r.name })) : [], currency);
       if (!rules.length) throw new UnreadableFile('No prices were found in this file. Check that it is the contract or its price list.');
       await this.db.$transaction(async tx => {
         await tx.rule.deleteMany({ where: { fileId } });
@@ -112,7 +114,7 @@ export class ContractsService {
           if (file.kind === 'amendment' && r.status === 'ready' && r.effectiveFrom) await this.endOlder(tx, contract.id, r.charge, r.effectiveFrom);
         }
         await tx.contractFile.update({ where: { id: fileId }, data: { status: 'read', error: null, pages } });
-        await tx.contract.update({ where: { id: contract.id }, data: { status: 'needs_review' } });
+        await tx.contract.update({ where: { id: contract.id }, data: { status: 'needs_review', currency } });
       });
     } catch (e) {
       if (!(e instanceof UnreadableFile)) throw e;
@@ -155,9 +157,15 @@ export class ContractsService {
   }
 
   private async typed(contractId: string, input: z.infer<typeof RuleInput>, self?: string): Promise<Built> {
-    const others = await this.db.rule.findMany({ where: { contractId, NOT: { id: self } }, select: { charge: true } });
+    const { currency, rules } = await this.db.contract.findUniqueOrThrow({ where: { id: contractId }, select: { currency: true, rules: { select: { id: true, charge: true, terms: true } } } });
+    const others = rules.filter(r => r.id !== self), before = rules.find(r => r.id === self)?.terms as Terms | null | undefined;
     for (const d of [input.effectiveFrom, input.effectiveTo]) if (d && !isDate(d)) throw new BadRequestException('Enter dates as YYYY-MM-DD');
-    try { return buildTerms({ ...input, effectiveFrom: input.effectiveFrom || null, effectiveTo: input.effectiveTo || null }, others.map(o => o.charge)); }
+    try {
+      const built = buildTerms({ ...input, effectiveFrom: input.effectiveFrom || null, effectiveTo: input.effectiveTo || null }, others.map(o => o.charge), currency as Currency);
+      // the form does not show the weight limit, so an edit keeps it
+      if (built.terms.type === 'per_unit' && before?.type === 'per_unit' && before.limit) built.terms.limit = before.limit;
+      return built;
+    }
     catch (e) { if (e instanceof BadRule) throw new BadRequestException(e.message); throw e; }
   }
 

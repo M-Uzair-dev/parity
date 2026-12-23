@@ -4,7 +4,7 @@ const QUESTIONS = [
   ['Does AI calculate the amounts?', 'No. AI reads the contract and drafts the emails. Ordinary code does every calculation, and you can see the working behind each one.'],
   ['What if a clause is unclear?', 'Parity asks you once, saves your answer for later bills and marks any finding that depends on it.'],
   ['Does Parity email my warehouse?', 'No. It writes the email and tells you what to attach. You send it from your own inbox.'],
-  ['Which files do I need?', 'Your contract as a PDF with selectable text, and the bill as a CSV. Add your order export to catch wrong quantities as well as wrong prices.'],
+  ['Which files do I need?', 'Your contract as a PDF with selectable text, and the bill as an Excel or CSV file. Add your order export to catch wrong quantities as well as wrong prices.'],
 ] as const;
 
 export function Questions() {

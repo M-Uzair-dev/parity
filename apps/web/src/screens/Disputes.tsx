@@ -6,7 +6,7 @@ import { useLoad, type DisputeRow } from '@/lib/api';
 import { day, DISPUTE } from '@/lib/words';
 import { Empty, Glass, Heading, Loading, Tag } from '@/ui/kit';
 
-const detail = (d: DisputeRow) => d.status === 'closed' ? `${formatMoney(d.recovered)} recovered` : d.status === 'waiting_for_credit' ? `${formatMoney((d.agreed ?? 0) - d.recovered)} promised` : d.status === 'waiting_for_vendor' && d.sentAt ? `Sent ${day(d.sentAt)}` : `${formatMoney(d.agreed ?? d.bill.overcharged)} claimed`;
+const detail = (d: DisputeRow) => { const money = (m: number) => formatMoney(m, d.bill.contract.currency); return d.status === 'closed' ? `${money(d.recovered)} recovered` : d.status === 'waiting_for_credit' ? `${money((d.agreed ?? 0) - d.recovered)} promised` : d.status === 'waiting_for_vendor' && d.sentAt ? `Sent ${day(d.sentAt)}` : `${money(d.agreed ?? d.bill.overcharged)} claimed`; };
 
 export function Disputes() {
   const { data, error } = useLoad<DisputeRow[]>('/disputes', d => d.some(x => x.status === 'drafting' || x.status === 'reviewing_reply'));

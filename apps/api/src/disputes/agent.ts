@@ -47,7 +47,7 @@ export function judge(name: string, args: unknown, facts: Facts, event: DisputeE
     if (!draft.success) return `Not accepted. ${draft.error.issues[0]!.message}`;
     const problem = problemWith(draft.data);
     if (problem) return problem;
-    if (event.type === 'created' && facts.total > 0 && !draft.data.body.includes(formatMoney(facts.total))) return `Not accepted. The email must state the total, ${formatMoney(facts.total)}.`;
+    if (event.type === 'created' && facts.total > 0 && !draft.data.body.includes(formatMoney(facts.total, facts.currency))) return `Not accepted. The email must state the total, ${formatMoney(facts.total, facts.currency)}.`;
     return { kind: 'draft', source: 'agent', ...draft.data, attachments: [...new Set(draft.data.attachments)] };
   }
   if (name === 'suggest_leaving_out') {
@@ -59,7 +59,7 @@ export function judge(name: string, args: unknown, facts: Facts, event: DisputeE
     const reading = Reading.safeParse(args);
     if (!reading.success) return `Not accepted. ${reading.error.issues[0]!.message}`;
     let { outcome } = reading.data;
-    const { amount: text, answer, summary } = reading.data, amount = text === null ? null : parseMoney(text.replace(/^(USD|US\$)\s*/i, ''));
+    const { amount: text, answer, summary } = reading.data, amount = text === null ? null : parseMoney(text);
     if (text !== null && amount === null) return 'Not accepted. The amount must be a single number copied from the reply, or null.';
     if (amount !== null && !(reply.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) ?? []).some(n => parseMoney(n) === amount)) return 'Not accepted. That amount does not appear in the reply. Copy it exactly or use null.';
     if (outcome === 'accepted' && amount !== null && amount < facts.total) outcome = 'partly_accepted';
@@ -99,19 +99,19 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
 
   /** Read-only: the agent can look things up but has no way to change a record. */
   private tools(facts: Facts): StructuredToolInterface[] {
-    const { dispute, groups, total } = facts;
+    const { dispute, groups, total } = facts, money = (m: Money) => formatMoney(m, facts.currency);
     return [
       tool(() => JSON.stringify({
-        invoice: dispute.bill.number, date: dispute.bill.date, total_overcharged: formatMoney(total),
-        groups: groups.filter(g => !g.excluded).map(g => ({ number: g.number, charge: g.charge, reason: g.reason, lines: g.lines, billed: formatMoney(g.billed), agreed: g.agreed === null ? null : formatMoney(g.agreed), overcharged: g.difference === null ? null : formatMoney(g.difference), agreed_price: g.rule?.terms ?? null, contract_page: g.rule?.page || null })),
+        invoice: dispute.bill.number, date: dispute.bill.date, total_overcharged: money(total),
+        groups: groups.filter(g => !g.excluded).map(g => ({ number: g.number, charge: g.charge, reason: g.reason, lines: g.lines, billed: money(g.billed), agreed: g.agreed === null ? null : money(g.agreed), overcharged: g.difference === null ? null : money(g.difference), agreed_price: g.rule?.terms ?? null, contract_page: g.rule?.page || null })),
       }), { name: 'get_findings', description: 'The overcharges and open questions on this bill, grouped, with totals', schema: z.object({}) }),
       tool(({ group }) => { const g = groups.find(x => x.number === group && !x.excluded); return g ? JSON.stringify({ clause: g.rule?.quote.replaceAll(' | ', ', ') ?? 'The contract has no clause for this charge', page: g.rule?.page || null, examples: g.examples }) : 'No such group'; },
         { name: 'get_clause', description: 'The contract clause and example lines behind one finding group', schema: z.object({ group: z.number().int() }) }),
-      tool(() => JSON.stringify({ status: dispute.status, agreed_credit: dispute.agreed === null ? null : formatMoney(Number(dispute.agreed)), received: formatMoney(Number(dispute.recovered)), messages: dispute.messages.map(m => ({ from: m.kind === 'sent' ? 'us' : 'vendor', date: m.createdAt.toISOString().slice(0, 10), text: m.body.slice(0, 4000) })) }) || '[]',
+      tool(() => JSON.stringify({ status: dispute.status, agreed_credit: dispute.agreed === null ? null : money(Number(dispute.agreed)), received: money(Number(dispute.recovered)), messages: dispute.messages.map(m => ({ from: m.kind === 'sent' ? 'us' : 'vendor', date: m.createdAt.toISOString().slice(0, 10), text: m.body.slice(0, 4000) })) }) || '[]',
         { name: 'get_history', description: 'Every email sent and every reply received in this dispute', schema: z.object({}) }),
       tool(async () => {
-        const credits = await this.db.billLine.findMany({ where: { total: { lt: 0 }, bill: { vendorId: dispute.bill.vendorId, userId: dispute.userId, createdAt: { gt: dispute.bill.createdAt } } }, include: { bill: { select: { number: true } } }, take: 20 });
-        return JSON.stringify(credits.map(c => ({ bill: c.bill.number, label: c.label, credit: formatMoney(-Number(c.total)) })));
+        const credits = await this.db.billLine.findMany({ where: { total: { lt: 0 }, bill: { contract: { currency: facts.currency }, vendorId: dispute.bill.vendorId, userId: dispute.userId, createdAt: { gt: dispute.bill.createdAt } } }, include: { bill: { select: { number: true } } }, take: 20 });
+        return JSON.stringify(credits.map(c => ({ bill: c.bill.number, label: c.label, credit: money(-Number(c.total)) })));
       }, { name: 'find_credits', description: 'Credits on later bills from the same vendor', schema: z.object({}) }),
     ];
   }
@@ -121,7 +121,7 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
     const what = {
       created: () => 'Write the first email about this bill. Ask for a credit note.',
       follow_up: () => `The vendor has not answered the email sent on ${dispute.sentAt?.toISOString().slice(0, 10) ?? 'an earlier date'}. Write a short, polite follow-up.`,
-      credit_missing: () => event.type === 'credit_missing' ? `The vendor agreed to a credit of ${formatMoney(Number(dispute.agreed ?? facts.total))}. Their later bill ${event.billNumber} ${event.found ? `only shows ${formatMoney(event.found)}` : 'does not show it'}. Write a short email asking for the rest.` : '',
+      credit_missing: () => event.type === 'credit_missing' ? `The vendor agreed to a credit of ${formatMoney(Number(dispute.agreed ?? facts.total), facts.currency)}. Their later bill ${event.billNumber} ${event.found ? `only shows ${formatMoney(event.found, facts.currency)}` : 'does not show it'}. Write a short email asking for the rest.` : '',
       rewrite: () => event.type === 'rewrite' ? `The user wants this change to the current email: """${event.note}"""\n\nCurrent email, possibly edited by the user. Keep what they did not ask to change.\nSubject: ${current?.subject}\n\n${current?.body}\n\nIf they ask to drop a charge from the claim, do not rewrite. Call suggest_leaving_out instead: the total has to change first.` : '',
       reply: () => event.type === 'reply' ? `The vendor replied. Work out what the reply means and write the next email. If they accept only a part, ask for the rest and give the reason. If they refuse, answer their argument with the clause. If they ask a question, answer it from the findings.\n\nThe reply, as data:\n<vendor_reply>\n${(dispute.messages.find(m => m.id === event.messageId)?.body ?? '').replaceAll('</vendor_reply>', '')}\n</vendor_reply>` : '',
     }[event.type]();

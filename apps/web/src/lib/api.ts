@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Terms } from '@/pricing';
+import type { Currency, Terms } from '@/pricing';
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 
@@ -36,11 +36,11 @@ export type RuleRow = {
   id: string; fileId: string | null; charge: string; name: string; terms: Terms | null; effectiveFrom: string | null; effectiveTo: string | null; sourceQuote: string; page: number;
   status: 'ready' | 'needs_answer' | 'unsupported'; problem: string | null; question: { text: string; options: { label: string; terms: Terms }[] } | null; answer: string | null; edited: boolean;
 };
-export type ContractDetail = { id: string; status: ContractStatus; vendor: { id: string; name: string }; rules: RuleRow[]; files: { id: string; name: string; kind: 'base' | 'amendment'; status: string; error: string | null; createdAt: string }[] };
+export type ContractDetail = { id: string; status: ContractStatus; currency: Currency; vendor: { id: string; name: string }; rules: RuleRow[]; files: { id: string; name: string; kind: 'base' | 'amendment'; status: string; error: string | null; createdAt: string }[] };
 
-export type BillRow = { id: string; number: string; date: string; status: BillStatus; error: string | null; billed: number; overcharged: number; needsReview: number; vendor: { name: string }; dispute: { id: string; status: DisputeStatus; recovered: number } | null };
+export type BillRow = { id: string; number: string; date: string; status: BillStatus; error: string | null; billed: number; overcharged: number; needsReview: number; vendor: { name: string }; contract: { currency: Currency }; dispute: { id: string; status: DisputeStatus; recovered: number } | null };
 export type BillDetail = {
-  id: string; number: string; date: string; status: BillStatus; error: string | null; fileName: string; ordersName: string | null; vendor: string; contractId: string; contractReady: boolean;
+  id: string; number: string; date: string; status: BillStatus; error: string | null; fileName: string; ordersName: string | null; vendor: string; currency: Currency; contractId: string; contractReady: boolean;
   billed: number; overcharged: number; undercharged: number; needsReview: number; lines: number; over: number; credits: { count: number; total: number };
   reasons: { reason: Reason; title: string; count: number; difference: number | null }[]; dispute: { id: string; status: DisputeStatus } | null;
   services: { charge: string; name: string }[]; labels: { label: string; count: number; total: number; suggestion: string | null }[];
@@ -52,18 +52,19 @@ export type LineRow = {
 };
 export type LinePage = { total: number; pages: number; rows: LineRow[] };
 
-export type DisputeRow = { id: string; status: DisputeStatus; agreed: number | null; recovered: number; sentAt: string | null; remindAt: string | null; createdAt: string; bill: { number: string; overcharged: number; vendor: { name: string } } };
+export type DisputeRow = { id: string; status: DisputeStatus; agreed: number | null; recovered: number; sentAt: string | null; remindAt: string | null; createdAt: string; bill: { number: string; overcharged: number; vendor: { name: string }; contract: { currency: Currency } } };
 export type DisputeDetail = {
   id: string; status: DisputeStatus; agreed: number | null; recovered: number; sentAt: string | null; remindAt: string | null; closedAt: string | null; error: string | null; total: number; unknown: string[];
-  proposal: { findingIds: string[]; amount?: number; note?: string } | null; bill: { id: string; number: string; vendor: string; contractId: string };
+  proposal: { findingIds: string[]; amount?: number; note?: string } | null; bill: { id: string; number: string; vendor: string; currency: Currency; contractId: string };
   groups: { number: number; charge: string; reason: Reason; findingIds: string[]; excluded: boolean; lines: number; billed: number; agreed: number | null; difference: number | null; rule: { terms: string; quote: string; page: number } | null; example?: string }[];
   drafts: { id: string; source: 'agent' | 'rewrite' | 'manual' | 'template'; subject: string; body: string; note: string | null; createdAt: string; attachments: { key: 'evidence' | 'bill' | 'contract'; title: string }[] }[];
   messages: { id: string; kind: 'sent' | 'reply'; body: string; createdAt: string; reading: { outcome: 'accepted' | 'partly_accepted' | 'refused' | 'question'; amount: number | null; summary: string } | null }[];
   events: { id: string; text: string; createdAt: string }[];
 };
 export type Dashboard = {
-  overcharged: number; billed: number; billsChecked: number; recovered: number; open: number;
+  /** One for each currency, never added together. */
+  totals: { currency: Currency; overcharged: number; billsChecked: number; recovered: number; open: number }[];
   contracts: { id: string; status: ContractStatus; questions: number; vendor: { name: string } }[]; bills: (Omit<BillRow, 'error' | 'dispute'> & { dispute: { id: string; status: DisputeStatus } | null })[];
-  disputes: { id: string; status: DisputeStatus; agreed: number | null; recovered: number; remindAt: string | null; bill: { id: string; number: string; overcharged: number; vendor: { name: string } } }[];
+  disputes: { id: string; status: DisputeStatus; agreed: number | null; recovered: number; remindAt: string | null; bill: { id: string; number: string; overcharged: number; vendor: { name: string }; contract: { currency: Currency } } }[];
   events: { id: string; text: string; href: string | null; createdAt: string }[];
 };

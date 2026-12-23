@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { describeTerms } from '@/pricing';
+import { describeTerms, type Currency } from '@/pricing';
 import { Pencil, Plus, Trash } from '@/components/icons';
 import { api, useAction, useLoad, type ContractDetail, type RuleRow } from '@/lib/api';
 import { SAMPLE, sampleFile } from '@/lib/samples';
@@ -40,8 +40,8 @@ export function Contract() {
       <div className="grid gap-6">
         {failedChange && <Problem>The last price change could not be read, so nothing was changed. {failedChange}</Problem>}
         {open.length > 0 && <section className="rounded-[28px] bg-[radial-gradient(80%_120%_at_100%_0%,#a7dcfd,transparent_70%),radial-gradient(70%_120%_at_0%_0%,#cbc2ff,transparent_70%)] bg-[#e3eafb] p-5 sm:p-8"><h2 className="text-title">{open.length === 1 ? 'One clause can be read in two ways' : `${open.length} clauses can be read in different ways`}</h2><div className="mt-5 grid gap-4">{open.map(r => <Question key={r.id} contract={id} rule={r} />)}</div></section>}
-        {ready.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Prices</h2><ul className="enter mt-3 divide-y divide-line [--after:80ms]">{ready.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
-        {unclear.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Not checked</h2><p className="mt-1 px-2 text-soft">These clauses have no fixed price, so charges under them are marked for you to look at.</p><ul className="enter mt-3 divide-y divide-line [--after:80ms]">{unclear.map(r => <RuleItem key={r.id} contract={id} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
+        {ready.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Prices</h2><ul className="enter mt-3 divide-y divide-line [--after:80ms]">{ready.map(r => <RuleItem key={r.id} contract={id} currency={data.currency} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
+        {unclear.length > 0 && <section className="panel p-4 sm:p-7"><h2 className="text-title px-2">Not checked</h2><p className="mt-1 px-2 text-soft">These clauses have no fixed price, so charges under them are marked for you to look at.</p><ul className="enter mt-3 divide-y divide-line [--after:80ms]">{unclear.map(r => <RuleItem key={r.id} contract={id} currency={data.currency} rule={r} onEdit={() => setEditing(r)} />)}</ul></section>}
         {reviewing && open.length > 0 && <p className="text-center text-[15px] text-[#3f395c]">Answer the open {open.length === 1 ? 'question' : 'questions'} before you confirm.</p>}
         <Tray>
           {reviewing && <button type="button" className="btn btn-ink" disabled={open.length > 0 || confirm.isPending || !ready.length} onClick={() => confirm.mutate()}>Confirm {count(ready.length, 'price')}</button>}
@@ -50,7 +50,7 @@ export function Contract() {
         </Tray>
         <Problem>{confirm.error?.message}</Problem>
       </div>
-      <RuleDialog contract={id} rule={editing} rules={rules} onClose={() => setEditing(null)} />
+      <RuleDialog contract={id} currency={data.currency} rule={editing} rules={rules} onClose={() => setEditing(null)} />
       <ChangeDialog contract={id} open={asking === 'change'} onClose={() => setAsking(null)} />
       {deleting}
     </>
@@ -61,14 +61,14 @@ const Clause = ({ contract, rule }: { contract: string; rule: RuleRow }) => rule
   ? <blockquote className="text-[15px] leading-relaxed text-[#3f395c]">{clause(rule.sourceQuote)}{rule.fileId && <a href={`/api/contracts/${contract}/files/${rule.fileId}#page=${rule.page}`} target="_blank" rel="noreferrer" className="link ml-2 whitespace-nowrap text-ink">Page {rule.page}</a>}</blockquote>
   : <p className="text-[15px] text-soft">Added by you</p>;
 
-function RuleItem({ contract, rule, onEdit }: { contract: string; rule: RuleRow; onEdit: () => void }) {
+function RuleItem({ contract, currency, rule, onEdit }: { contract: string; currency: Currency; rule: RuleRow; onEdit: () => void }) {
   const remove = useAction(() => api('DELETE', `/contracts/${contract}/rules/${rule.id}`), () => toast(`${rule.name} removed`)), [asking, setAsking] = useState(false);
   const dates = [rule.effectiveFrom && `from ${day(rule.effectiveFrom)}`, rule.effectiveTo && `until ${day(rule.effectiveTo)}`].filter(Boolean).join(' ');
   return (
     <li className="grid gap-x-10 gap-y-2 px-2 py-5 lg:grid-cols-[5fr_6fr_auto]">
       <div>
         <h3 className="text-[15px] text-soft">{rule.name}</h3>
-        <p className="text-lg leading-snug font-medium">{rule.terms ? describeTerms(rule.terms) : rule.problem}</p>
+        <p className="text-lg leading-snug font-medium">{rule.terms ? describeTerms(rule.terms, currency) : rule.problem}</p>
         {(dates || rule.edited || (rule.answer && rule.terms)) && <p className="mt-1.5 flex flex-wrap gap-2">{dates && <Tag tone="calm">{dates[0]!.toUpperCase() + dates.slice(1)}</Tag>}{rule.edited && <Tag tone="calm">Edited by you</Tag>}{rule.answer && rule.terms && <Tag tone="calm">Your answer</Tag>}</p>}
       </div>
       <Clause contract={contract} rule={rule} />

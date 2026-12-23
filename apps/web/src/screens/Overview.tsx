@@ -26,7 +26,7 @@ function todos({ contracts, bills, disputes }: Dashboard): Todo[] {
   for (const b of bills) {
     const bill = `${b.vendor.name}, bill ${b.number}`;
     if (b.status === 'needs_labels') list.push({ key: b.id, title: 'Match the labels on a bill', detail: bill, href: `/app/bills/${b.id}`, action: 'Match labels' });
-    if (b.status === 'ready' && b.overcharged > 0 && !b.dispute) list.push({ key: b.id, title: `${formatMoney(b.overcharged)} overcharged and not disputed yet`, detail: bill, href: `/app/bills/${b.id}`, action: 'See the proof' });
+    if (b.status === 'ready' && b.overcharged > 0 && !b.dispute) list.push({ key: b.id, title: `${formatMoney(b.overcharged, b.contract.currency)} overcharged and not disputed yet`, detail: bill, href: `/app/bills/${b.id}`, action: 'See the proof' });
   }
   return list;
 }
@@ -39,18 +39,12 @@ export function Overview() {
   const ready = data.contracts.some(c => c.status === 'active');
   if (!data.contracts.length) return <Start />;
 
-  const next = todos(data), rest = Math.max(data.overcharged - data.recovered - data.open, 0);
-  const parts = [{ label: 'Recovered', value: data.recovered, color: 'bg-[#2f9e69]' }, { label: 'In dispute', value: data.open, color: 'bg-ink' }, { label: 'Not disputed', value: rest, color: 'bg-[#ec6a72]' }];
+  const next = todos(data);
   return (
     <>
       <Heading title="Overview"><Clear><Link href="/app/contracts/new" className="btn btn-clear">Add a contract</Link></Clear>{ready && <Link href="/app/bills/new" className="btn btn-ink">Check a bill</Link>}</Heading>
       <div className="grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
-        <section><Glass className="p-6 sm:p-9">
-          <h2 className="text-[#3f395c]">Overcharged on {count(data.billsChecked, 'checked bill')}</h2>
-          <p className="mt-1 text-[clamp(3rem,6vw,4.75rem)] leading-none font-semibold tracking-[-0.045em]"><CountUp id="overview" value={data.overcharged} /></p>
-          <div aria-hidden className="grow mt-9 flex h-4 gap-1 overflow-hidden rounded-full bg-white/70">{parts.map(p => p.value > 0 && <span key={p.label} className={`${p.color} min-w-2 rounded-[3px] first:rounded-l-full last:rounded-r-full`} style={{ flexGrow: p.value, flexBasis: 0 }} />)}</div>
-          <dl className="mt-5 grid gap-4 sm:grid-cols-3">{parts.map(p => <div key={p.label}><dt className="flex items-center gap-2 text-[15px] text-[#3f395c]"><span aria-hidden className={`size-2.5 rounded-full ${p.color}`} />{p.label}</dt><dd className="text-xl font-medium tracking-tight">{formatMoney(p.value)}</dd></div>)}</dl>
-        </Glass></section>
+        <section className="grid gap-6">{data.totals.map(t => <Totals key={t.currency} {...t} />)}</section>
         <section className="rounded-[28px] bg-[radial-gradient(100%_70%_at_100%_0%,#a7dcfd,transparent_70%),radial-gradient(90%_60%_at_0%_10%,#cbc2ff,transparent_70%)] bg-[#e3eafb] p-6 sm:p-8">
           <h2 className="text-title">{next.length ? 'Your next steps' : 'Nothing is waiting for you'}</h2>
           {next.length ? (
@@ -72,6 +66,18 @@ export function Overview() {
         </section>
       </div>
     </>
+  );
+}
+
+function Totals({ currency, billsChecked, overcharged, recovered, open }: Dashboard['totals'][number]) {
+  const parts = [{ label: 'Recovered', value: recovered, color: 'bg-[#2f9e69]' }, { label: 'In dispute', value: open, color: 'bg-ink' }, { label: 'Not disputed', value: Math.max(overcharged - recovered - open, 0), color: 'bg-[#ec6a72]' }];
+  return (
+    <Glass className="p-6 sm:p-9">
+      <h2 className="text-[#3f395c]">Overcharged on {count(billsChecked, 'checked bill')}</h2>
+      <p className="mt-1 text-[clamp(3rem,6vw,4.75rem)] leading-none font-semibold tracking-[-0.045em]"><CountUp id={`overview-${currency}`} value={overcharged} currency={currency} /></p>
+      <div aria-hidden className="grow mt-9 flex h-4 gap-1 overflow-hidden rounded-full bg-white/70">{parts.map(p => p.value > 0 && <span key={p.label} className={`${p.color} min-w-2 rounded-[3px] first:rounded-l-full last:rounded-r-full`} style={{ flexGrow: p.value, flexBasis: 0 }} />)}</div>
+      <dl className="mt-5 grid gap-4 sm:grid-cols-3">{parts.map(p => <div key={p.label}><dt className="flex items-center gap-2 text-[15px] text-[#3f395c]"><span aria-hidden className={`size-2.5 rounded-full ${p.color}`} />{p.label}</dt><dd className="text-xl font-medium tracking-tight">{formatMoney(p.value, currency)}</dd></div>)}</dl>
+    </Glass>
   );
 }
 

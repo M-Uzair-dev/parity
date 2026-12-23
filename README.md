@@ -7,7 +7,7 @@ This is a portfolio project. All companies, contracts and bills in it are made u
 ## How it works
 
 1. **Add a contract.** AI reads the PDF and fills in a fixed form for each price. Code checks that every quote and every number really appears in the contract. If a clause can be read in two ways, you choose what it means.
-2. **Add a bill.** Upload the bill as a CSV file, with an order export if you have one. AI suggests what each label on the bill means, and you confirm it once.
+2. **Add a bill.** Upload the bill as an Excel or CSV file, with an order export if you have one. AI suggests what each label on the bill means, and you confirm it once.
 3. **See the result.** Code recalculates every line. Each finding shows the bill line, the clause and the working.
 4. **Dispute it.** An agent writes the email. You can edit it or ask for a change, then send it from your own inbox and paste the reply. The agent reads the reply and prepares the next answer.
 5. **Get the credit.** When a later bill shows the credit, the dispute closes itself.
@@ -49,7 +49,7 @@ The website and the API are deployed separately. Create them in this order.
 2. **API and Redis on Render:** choose New, then Blueprint, and pick this repository. `render.yaml` sets up both. Fill in `DATABASE_URL` and `GOOGLE_API_KEY` when asked. The tables are created at the first start.
 3. **Website on Vercel:** import the same repository, set Root Directory to `apps/web`, and add `API_URL` with the address of the API, such as `https://parity-api.onrender.com`.
 
-The API holds the background worker, which has to keep running, so it needs a normal server and not Vercel functions. On Render's free plan it sleeps after 15 quiet minutes, and the next visit takes about a minute to wake it.
+The API holds the background worker, which has to keep running, so it needs a normal server and not Vercel functions. On Render's free plan it sleeps after 15 quiet minutes, and the next visit takes about a minute to wake it. The website opens at once anyway, and says that the server is waking up.
 
 After changing the calculator, copy `apps/api/src/pricing` over `apps/web/src/pricing`. A test fails when the two differ.
 

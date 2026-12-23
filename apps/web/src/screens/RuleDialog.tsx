@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { formatRate, type Terms } from '@/pricing';
+import { formatRate, SIGN, type Currency, type Terms } from '@/pricing';
 import { api, useAction, type RuleRow } from '@/lib/api';
 import { clause } from '@/lib/words';
 import { Dialog, Field, Problem } from '@/ui/kit';
@@ -26,12 +26,12 @@ function start(rule: RuleRow | null): Form {
   return form;
 }
 
-export function RuleDialog({ contract, rule, rules, onClose }: { contract: string; rule: RuleRow | 'new' | null; rules: RuleRow[]; onClose: () => void }) {
+export function RuleDialog({ contract, currency, rule, rules, onClose }: { contract: string; currency: Currency; rule: RuleRow | 'new' | null; rules: RuleRow[]; onClose: () => void }) {
   const current = rule === 'new' ? null : rule, [form, setForm] = useState(() => start(current));
   const save = useAction((body: unknown) => (current ? api('PUT', `/contracts/${contract}/rules/${current.id}`, body) : api('POST', `/contracts/${contract}/rules`, body)), () => { toast(current ? 'Price saved' : 'Price added'); onClose(); });
   useEffect(() => { if (rule) { setForm(start(rule === 'new' ? null : rule)); save.reset(); } }, [rule]); // eslint-disable-line
   const set = (change: Partial<Form>) => setForm(f => ({ ...f, ...change }));
-  const money = (label: string, key: 'price' | 'additionalPrice') => <Field label={label}>{id => <span className="relative block"><span aria-hidden className="absolute inset-y-0 left-3.5 grid place-items-center text-soft">$</span><input id={id} inputMode="decimal" autoComplete="off" className="field pl-7!" value={form[key]} onChange={e => set({ [key]: e.target.value })} /></span>}</Field>;
+  const money = (label: string, key: 'price' | 'additionalPrice') => <Field label={label}>{id => <span className="relative block"><span aria-hidden className="absolute inset-y-0 left-3.5 grid place-items-center text-soft">{SIGN[currency]}</span><input id={id} inputMode="decimal" autoComplete="off" className="field pl-7!" value={form[key]} onChange={e => set({ [key]: e.target.value })} /></span>}</Field>;
   const unit = <Field label="Unit" hint="Such as order, item, pallet or hour">{(id, hint) => <input id={id} aria-describedby={hint} className="field" value={form.unit} onChange={e => set({ unit: e.target.value })} />}</Field>;
   const others = [...new Map(rules.filter(r => r.id !== current?.id && r.charge !== current?.charge).map(r => [r.charge, r.name])).entries()], based = form.type === 'percentage' || form.type === 'minimum';
 

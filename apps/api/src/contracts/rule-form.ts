@@ -1,4 +1,4 @@
-import { parseMoney, type Money, type Terms } from '../pricing';
+import { currencyIn, CURRENCY_NAME, parseMoney, type Currency, type Money, type Terms } from '../pricing';
 import { z } from 'zod';
 
 /** The fixed form the AI fills in. Prices stay as text: code turns them into money. */
@@ -8,9 +8,9 @@ const tierMode = z.enum(['marginal', 'all_units']).describe('marginal: each unit
 
 const Priced = z.object({
   type,
-  price: z.string().nullable().describe('Copied exactly, such as "$2.50". For first_plus_additional this is the first item. Null for tiered and percentage'),
+  price: z.string().nullable().describe('Copied exactly with its currency sign, such as "$2.50" or "£2.50". For first_plus_additional this is the first item. Null for tiered and percentage'),
   additionalPrice: z.string().nullable().describe('Only for first_plus_additional: the price of each further item'),
-  unit: z.string().nullable().describe('Singular: item, order, return, pallet, carton, hour, label. For per_unit and tiered'),
+  unit: z.string().nullable().describe('Singular: item, order, return, pallet, carton, hour, label. Keep a word that narrows it, such as "returned item". For per_unit and tiered'),
   tiers: tiers.nullable().describe('Only for tiered, lowest first'),
   tierMode: tierMode.nullable(),
   percent: z.string().nullable().describe('Only for percentage, such as "12.5"'),
@@ -47,12 +47,13 @@ const day = (value: string | null) => {
 };
 
 /** Turns a filled form into a rule that can be calculated, or says what is wrong. `seen` checks each number against the contract. */
-export function buildTerms(form: PricedForm, charges: string[], seen: (number: string) => boolean = () => true): Built {
+export function buildTerms(form: PricedForm, charges: string[], currency: Currency = 'USD', seen: (number: string) => boolean = () => true): Built {
   const need = (value: string | null | undefined, what: string) => { if (!value?.trim()) throw new BadRule(`The ${what} is missing`); return value.trim(); };
   const money = (value: string | null, what: string): Money => {
-    const text = need(value, what).replace(/^(USD|US\$)\s*/i, ''), amount = parseMoney(text);
+    const text = need(value, what), amount = parseMoney(text), named = currencyIn(text);
     if (amount === null) throw new BadRule(`"${text}" is not a price`);
-    if (!seen(text.replace(/[$,\s]/g, ''))) throw new BadRule(`The price ${text} does not appear in the quoted clause`);
+    if (named && named !== currency) throw new BadRule(`"${text}" is not in ${CURRENCY_NAME[currency]}, the currency of this contract`);
+    if (!seen(text.replace(/[^\d.]/g, ''))) throw new BadRule(`The price ${text} does not appear in the quoted clause`);
     return amount;
   };
   const others = () => {
@@ -102,4 +103,39 @@ export function findQuote(quote: string, pages: string[], claimed: number): numb
 /** Whether a number stands on its own in a text: 2.50 is not found in 12.50, but 2.5 matches 2.50. */
 export function hasNumber(text: string, number: string): boolean {
   return (text.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) ?? []).some(n => Number(n) === Number(number));
+}
+
+const AT_MOST = /(?:up to|not (?:to )?exceed(?:ing)?|not? more than|at most|max(?:imum)?(?: of)?|capped at|cap of|limited to)[^\d.;,|]{0,40}$/i;
+/** The words around a number that is only a limit, such as "up to £95". Null when the text gives it as a fixed price at least once. */
+export function onlyLimit(quote: string, number: string): string | null {
+  const text = quote.replace(/(\d),(?=\d{3})/g, '$1').replace(/\s+/g, ' ');
+  const spots = [...text.matchAll(/\d+(?:\.\d+)?/g)].filter(m => Number(m[0]) === Number(number)).map(m => {
+    const before = AT_MOST.exec(text.slice(0, m.index)), after = /^ ?(?:%|per ?cent)?( ?(?:or less|at most|max(?:imum)?\b|cap\b))?/i.exec(text.slice(m.index + m[0].length))!;
+    return before || after[1] ? (before?.[0] ?? /[^\w\s]?$/.exec(text.slice(0, m.index))![0]) + m[0] + after[0] : null;
+  });
+  return spots.length && spots.every(s => s) ? spots[0]!.trim() : null;
+}
+
+/** The heaviest parcel a price covers, from words such as "per parcel up to 2 kg". */
+export const weightLimit = (quote: string) => /\bup to (\d+(?:\.\d+)?\s*(?:kg|kilos?|kilograms?|g|grams?|lbs?|pounds?|oz|ounces?))\b/i.exec(quote.replace(/\s+/g, ' '))?.[1] ?? null;
+
+const THING = '((?:[a-z-]+ )?)(order|shipment|parcel|item|unit|piece|carton|pallet|line|sku)s?';
+const EITHER = new RegExp(`\\b(?:per|each|every) ${THING} or (?:per |each |every )?${THING}\\b`, 'i');
+/** Two different things one price could count, such as "per affected order or item". The narrowing word stays with items: only the vendor knows how many were affected. */
+export function eitherUnit(quote: string): [string, string] | null {
+  const m = EITHER.exec(quote.replace(/\s+/g, ' ').toLowerCase());
+  if (!m) return null;
+  const [, narrow = '', one = '', narrowToo = '', two = ''] = m, kind = (u: string) => (/order|shipment|parcel/.test(u) ? 'order' : /item|unit|piece|sku/.test(u) ? 'item' : u);
+  const name = (u: string, word: string) => (kind(u) === 'item' ? word + u : u);
+  return kind(one) === kind(two) ? null : [name(one, narrow), name(two, narrowToo || narrow)];
+}
+
+/** Table rows for the first and the extra items often stand below each other. Adds the neighbouring row that holds the missing price. */
+export function withNeighbour(quote: string, page: string, numbers: string[]): string {
+  if (numbers.every(n => hasNumber(quote, n))) return quote;
+  const lines = page.split('\n'), wanted = plain(quote), missing = numbers.filter(n => !hasNumber(quote, n));
+  const at = lines.findIndex(l => plain(l).includes(wanted));
+  if (at < 0) return quote;
+  const near = [1, -1, 2, -2, 3, -3].map(d => at + d).find(i => lines[i] && /\b(additional|extra|further|subsequent|first|each other)\b/i.test(lines[i]) && missing.every(n => hasNumber(lines[i]!, n)));
+  return near === undefined ? quote : [at, near].sort((a, b) => a - b).map(i => lines[i]).join('; ');
 }

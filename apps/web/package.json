@@ -15,7 +15,8 @@
     "gsap": "^3.15.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "read-excel-file": "^9.3.31"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",

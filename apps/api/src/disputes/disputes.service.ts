@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { formatMoney, parseMoney } from '../pricing';
+import { formatMoney, parseMoney, type Currency } from '../pricing';
 import { Db } from '../db';
 import type { DraftSource, Prisma } from '../generated/prisma/client';
 import { Queue, type DisputeEvent } from '../queue';
@@ -17,13 +17,13 @@ export class DisputesService {
   constructor(@Inject(Db) private db: Db, @Inject(Queue) private queue: Queue, @Inject(DisputeAgent) private agent: DisputeAgent) {}
 
   list(userId: string) {
-    return this.db.dispute.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, agreed: true, recovered: true, sentAt: true, remindAt: true, createdAt: true, bill: { select: { number: true, overcharged: true, vendor: { select: { name: true } } } } } });
+    return this.db.dispute.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, agreed: true, recovered: true, sentAt: true, remindAt: true, createdAt: true, bill: { select: { number: true, overcharged: true, vendor: { select: { name: true } }, contract: { select: { currency: true } } } } } });
   }
 
   private async own(userId: string, id: string) {
-    const dispute = await this.db.dispute.findFirst({ where: { id, userId }, include: { bill: { select: { id: true, number: true } } } });
+    const dispute = await this.db.dispute.findFirst({ where: { id, userId }, include: { bill: { select: { id: true, number: true, contract: { select: { currency: true } } } } } });
     if (!dispute) throw new NotFoundException('This dispute does not exist');
-    return dispute;
+    return { ...dispute, currency: dispute.bill.contract.currency as Currency };
   }
 
   async get(userId: string, id: string) {
@@ -36,7 +36,7 @@ export class DisputesService {
     const { status, agreed, recovered, sentAt, remindAt, closedAt, error, proposal, messages, createdAt } = dispute;
     return {
       id, status, agreed, recovered, sentAt, remindAt, closedAt, error, proposal, messages, createdAt, events, total: facts.total,
-      bill: { id: dispute.billId, number: dispute.bill.number, vendor: dispute.bill.vendor.name, contractId: dispute.bill.contractId },
+      bill: { id: dispute.billId, number: dispute.bill.number, vendor: dispute.bill.vendor.name, currency: facts.currency, contractId: dispute.bill.contractId },
       groups: facts.groups.map(({ examples, ...g }) => ({ ...g, example: examples[0] })),
       drafts: drafts.map(d => ({ id: d.id, source: d.source, subject: d.subject, body: d.body, note: d.note, createdAt: d.createdAt, attachments: (d.attachments as Attachment[]).map(key => ({ key, title: ATTACHMENTS[key] })) })),
       unknown: drafts[0] ? unknownAmounts(`${drafts[0].subject}\n${drafts[0].body}`, facts) : [],
@@ -75,7 +75,7 @@ export class DisputesService {
       // whoever clears the pending event first is the only one who writes
       const claimed = await tx.dispute.updateMany({ where: { id, pending: { path: ['eventId'], equals: event.eventId } }, data: { pending: { eventId: null } } });
       if (!claimed.count) return;
-      const { userId } = await tx.dispute.findUniqueOrThrow({ where: { id }, select: { userId: true } });
+      const { userId, bill } = await tx.dispute.findUniqueOrThrow({ where: { id }, select: { userId: true, bill: { select: { contract: { select: { currency: true } } } } } }), currency = bill.contract.currency as Currency;
       const log = (text: string) => tx.event.create({ data: { userId, disputeId: id, text, href: `/app/disputes/${id}` } });
       const draft = (d: Text & { attachments: Attachment[] }, source: DraftSource) => tx.draft.create({ data: { disputeId: id, eventId: event.eventId, source, subject: d.subject, body: d.body, attachments: d.attachments, note: event.type === 'rewrite' ? event.note : null } });
       const error = aiDown ? (event.type === 'rewrite' ? 'The AI is not available right now, so the email was not changed. Try again in a few minutes, or edit it yourself.' : 'The AI is not available right now, so this is a plain email built from your findings.') : null;
@@ -91,7 +91,7 @@ export class DisputesService {
         await tx.message.update({ where: { id: event.messageId }, data: { reading: { outcome: result, amount, summary } } });
         if (answer) await draft({ ...answer, attachments: ['evidence'] }, aiDown ? 'template' : 'agent');
         await tx.dispute.update({ where: { id }, data: result === 'accepted' ? { status: 'waiting_for_credit', agreed: amount, remindAt: null, error: null } : { status: 'draft_ready', error } });
-        await log({ accepted: `The vendor agreed to credit ${formatMoney(amount ?? 0)}`, partly_accepted: amount === null ? 'The vendor agreed to part of the claim' : `The vendor agreed to ${formatMoney(amount)} of the claim`, refused: 'The vendor refused the claim', question: 'The vendor asked a question' }[result]);
+        await log({ accepted: `The vendor agreed to credit ${formatMoney(amount ?? 0, currency)}`, partly_accepted: amount === null ? 'The vendor agreed to part of the claim' : `The vendor agreed to ${formatMoney(amount, currency)} of the claim`, refused: 'The vendor refused the claim', question: 'The vendor asked a question' }[result]);
       }
     });
   }
@@ -164,25 +164,25 @@ export class DisputesService {
   }
 
   async accept(userId: string, id: string, typed: string) {
-    await this.open(userId, id, 'draft_ready', 'waiting_for_vendor');
+    const { currency } = await this.open(userId, id, 'draft_ready', 'waiting_for_vendor');
     const agreed = parseMoney(typed);
     if (!agreed) throw new BadRequestException('Enter the credit they agreed to, such as 129.40');
     await this.db.dispute.update({ where: { id }, data: { status: 'waiting_for_credit', agreed, remindAt: null, error: null } });
-    await this.db.log(userId, `Accepted a credit of ${formatMoney(agreed)}`, `/app/disputes/${id}`, id);
+    await this.db.log(userId, `Accepted a credit of ${formatMoney(agreed, currency)}`, `/app/disputes/${id}`, id);
   }
 
   async close(userId: string, id: string, typed: string) {
-    await this.open(userId, id, 'draft_ready', 'waiting_for_vendor', 'waiting_for_credit');
+    const { currency } = await this.open(userId, id, 'draft_ready', 'waiting_for_vendor', 'waiting_for_credit');
     const recovered = parseMoney(typed);
     if (recovered === null) throw new BadRequestException('Enter how much you got back, or 0');
     await this.db.dispute.update({ where: { id }, data: { status: 'closed', recovered, closedAt: new Date(), remindAt: null, error: null } });
-    await this.db.log(userId, recovered ? `Closed the dispute with ${formatMoney(recovered)} recovered` : 'Closed the dispute with nothing recovered', `/app/disputes/${id}`, id);
+    await this.db.log(userId, recovered ? `Closed the dispute with ${formatMoney(recovered, currency)} recovered` : 'Closed the dispute with nothing recovered', `/app/disputes/${id}`, id);
   }
 
   /** Looks on a new bill for credits that were promised. Only a credit that names the invoice or matches the amount exactly counts. */
   async lookForCredits(billId: string) {
-    const bill = await this.db.bill.findUniqueOrThrow({ where: { id: billId }, omit: { data: true }, include: { lines: { where: { total: { lt: 0 } } } } });
-    const waiting = await this.db.dispute.findMany({ where: { userId: bill.userId, status: 'waiting_for_credit', bill: { vendorId: bill.vendorId, id: { not: billId }, createdAt: { lt: bill.createdAt } } }, include: { bill: { select: { number: true } } }, orderBy: { createdAt: 'asc' } });
+    const bill = await this.db.bill.findUniqueOrThrow({ where: { id: billId }, omit: { data: true }, include: { lines: { where: { total: { lt: 0 } } }, contract: { select: { currency: true } } } }), currency = bill.contract.currency as Currency;
+    const waiting = await this.db.dispute.findMany({ where: { userId: bill.userId, status: 'waiting_for_credit', bill: { vendorId: bill.vendorId, contract: { currency }, id: { not: billId }, createdAt: { lt: bill.createdAt } } }, include: { bill: { select: { number: true } } }, orderBy: { createdAt: 'asc' } });
     const first = await this.db.bill.updateMany({ where: { id: billId, creditsUsed: false }, data: { creditsUsed: true } });
     if (!first.count) return;
     const free = new Set(bill.lines);
@@ -191,10 +191,10 @@ export class DisputesService {
       const named = [...free].filter(l => names.test(l.label)), exact = [...free].find(l => -l.total === due), found = named.length ? named : exact ? [exact] : [];
       found.forEach(l => free.delete(l));
       const received = found.reduce((sum, l) => sum - l.total, 0n), recovered = d.recovered + received, href = `/app/disputes/${d.id}`;
-      if (received > 0n) await this.db.log(d.userId, `Bill ${bill.number} shows a credit of ${formatMoney(Number(received))} for bill ${d.bill.number}`, href, d.id);
+      if (received > 0n) await this.db.log(d.userId, `Bill ${bill.number} shows a credit of ${formatMoney(Number(received), currency)} for bill ${d.bill.number}`, href, d.id);
       if (received >= due) {
         await this.db.dispute.update({ where: { id: d.id }, data: { status: 'closed', recovered, closedAt: new Date() } });
-        await this.db.log(d.userId, `Closed the dispute for bill ${d.bill.number}: ${formatMoney(Number(recovered))} recovered`, href, d.id);
+        await this.db.log(d.userId, `Closed the dispute for bill ${d.bill.number}: ${formatMoney(Number(recovered), currency)} recovered`, href, d.id);
       } else {
         await this.db.dispute.update({ where: { id: d.id }, data: { recovered } });
         await this.wake(d.id, { type: 'credit_missing', billNumber: bill.number, found: Number(received) });

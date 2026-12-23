@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { formatMoney } from '@/pricing';
+import { formatMoney, type Currency } from '@/pricing';
 import { CheckCircle } from '@/components/icons';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What each figure showed last, so it only moves when it is new or has changed. */
 const shownBefore = new Map<string, number>();
-export function CountUp({ id, value }: { id: string; value: number }) {
+export function CountUp({ id, value, currency }: { id: string; value: number; currency: Currency }) {
   const [shown, setShown] = useState(() => shownBefore.get(id) ?? 0);
   useEffect(() => {
     const from = shownBefore.get(id) ?? 0, start = performance.now();
@@ -20,7 +20,7 @@ export function CountUp({ id, value }: { id: string; value: number }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [id, value]);
-  return <span className="tabular-nums">{formatMoney(shown)}</span>;
+  return <span className="tabular-nums">{formatMoney(shown, currency)}</span>;
 }
 
 /** Slides to the chosen item of its parent, which must be `relative`. */

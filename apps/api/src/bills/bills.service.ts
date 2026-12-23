@@ -1,17 +1,19 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { formatMoney, ruleOn, type BILL_COLUMNS, type Columns, type ORDER_COLUMNS } from '../pricing';
+import { formatMoney, ruleOn, type BILL_COLUMNS, type Columns, type Currency, type ORDER_COLUMNS } from '../pricing';
 import { Db } from '../db';
 import { DisputesService } from '../disputes/disputes.service';
 import type { Prisma } from '../generated/prisma/client';
 import { fileName, type Upload } from '../http';
 import { Queue } from '../queue';
-import { checkBill, priceRules } from './check';
+import { checkBill, partIn, priceRules, splitMatch } from './check';
 import { BadFile, csvText, parseBill, parseOrders } from './csv';
 import { labelKey, suggestCharges } from './matcher';
 
 export type NewBill = { contractId: string; number: string; date: string; columns: Columns<typeof BILL_COLUMNS>; orderColumns: Columns<typeof ORDER_COLUMNS> };
 export const FILTERS = ['all', 'over', 'under', 'review', 'ok'] as const;
 const PAGE = 50;
+/** Rules that some warehouses bill on two lines: the first item, and the extra ones. */
+const split = (terms: unknown) => (terms as { type?: string } | null | undefined)?.type === 'first_plus_additional';
 export const REASONS = { wrong_price: 'Wrong price', wrong_quantity: 'Wrong quantity', duplicate: 'Billed twice', no_contract_basis: 'Not in the contract', cannot_check: 'Cannot be checked' };
 
 @Injectable()
@@ -21,14 +23,14 @@ export class BillsService {
   list(userId: string) {
     return this.db.bill.findMany({
       where: { userId }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-      select: { id: true, number: true, date: true, status: true, error: true, billed: true, overcharged: true, needsReview: true, vendor: { select: { name: true } }, dispute: { select: { id: true, status: true, recovered: true } } },
+      select: { id: true, number: true, date: true, status: true, error: true, billed: true, overcharged: true, needsReview: true, vendor: { select: { name: true } }, contract: { select: { currency: true } }, dispute: { select: { id: true, status: true, recovered: true } } },
     });
   }
 
   private async own(userId: string, id: string) {
     const bill = await this.db.bill.findFirst({
       where: { id, userId }, omit: { data: true },
-      include: { vendor: { include: { labels: true } }, contract: { select: { id: true, status: true, rules: true } }, dispute: { select: { id: true, status: true } } },
+      include: { vendor: { include: { labels: true } }, contract: { select: { id: true, status: true, currency: true, rules: true } }, dispute: { select: { id: true, status: true } } },
     });
     if (!bill) throw new NotFoundException('This bill does not exist');
     return bill;
@@ -43,9 +45,9 @@ export class BillsService {
       this.db.finding.count({ where: { line: { billId: id }, difference: { gt: 0 } } }),
       bill.status === 'needs_labels' ? this.unknownLabels(id, bill.vendorId) : [],
     ]);
-    const services = [...new Map(rules.map(r => [r.charge, { charge: r.charge, name: r.name }])).values()];
+    const services = [...new Map(rules.map(r => [r.charge, r])).values()].flatMap(({ charge, name, terms }) => [{ charge, name }, ...(split(terms) ? [{ charge: `${charge}#first`, name: `${name}: first item only` }, { charge: `${charge}#extra`, name: `${name}: extra items only` }] : [])]);
     return {
-      id, number: bill.number, date: bill.date, status: bill.status, error: bill.error, fileName: bill.fileName, ordersName: bill.ordersName, vendor: bill.vendor.name, contractId: bill.contractId, contractReady: bill.contract.status === 'active',
+      id, number: bill.number, date: bill.date, status: bill.status, error: bill.error, fileName: bill.fileName, ordersName: bill.ordersName, vendor: bill.vendor.name, currency: bill.contract.currency, contractId: bill.contractId, contractReady: bill.contract.status === 'active',
       billed: bill.billed, overcharged: bill.overcharged, undercharged: bill.undercharged, needsReview: bill.needsReview, lines, over, credits: { count: credits._count, total: credits._sum.total ?? 0 },
       reasons: groups.map(g => ({ reason: g.reason, title: REASONS[g.reason], count: g._count, difference: g._sum.difference })), dispute: bill.dispute, services,
       labels: labels.map(l => ({ ...l, suggestion: (bill.suggestions as Record<string, string | null>)[l.label] ?? null })),
@@ -66,25 +68,25 @@ export class BillsService {
     return {
       total, pages: Math.ceil(total / PAGE),
       rows: rows.map(({ finding, ...line }) => {
-        const charge = labels.get(labelKey(line.label)), live = charge && line.total >= 0n ? ruleOn(priced, charge, line.serviceDate ?? bill.date) : null;
+        const match = labels.get(labelKey(line.label)), charge = match && splitMatch(match).charge, live = charge && line.total >= 0n ? ruleOn(priced, charge, line.serviceDate ?? bill.date) : null;
         const ruleId = finding?.ruleId ?? (live && typeof live !== 'string' ? live.id : null), rule = bill.contract.rules.find(r => r.id === ruleId) ?? bill.contract.rules.find(r => r.charge === charge);
         return { ...line, finding: finding && { ...finding, title: REASONS[finding.reason] }, rule: rule && { name: rule.name, quote: rule.sourceQuote, page: rule.page, fileId: rule.fileId, terms: rule.terms } };
       }),
     };
   }
 
-  async create(userId: string, input: NewBill, file: Upload | undefined, ordersFile: Upload | undefined) {
+  async create(userId: string, input: NewBill, file: Upload | undefined, ordersFile: Upload | undefined, original = file) {
     if (!file) throw new BadRequestException('Choose the bill to upload');
     const contract = await this.db.contract.findFirst({ where: { id: input.contractId, userId } });
     if (!contract) throw new BadRequestException('Choose the contract for this bill');
     if (contract.status !== 'active') throw new BadRequestException('Confirm the contract rules first');
     let lines, orders;
-    try { lines = parseBill(file.buffer, input.columns); orders = ordersFile && parseOrders(ordersFile.buffer, input.orderColumns); }
+    try { lines = parseBill(file.buffer, input.columns, contract.currency as Currency); orders = ordersFile && parseOrders(ordersFile.buffer, input.orderColumns); }
     catch (e) { if (e instanceof BadFile) throw new BadRequestException(e.message); throw e; }
 
     const bill = await this.db.$transaction(async tx => {
       const made = await tx.bill.create({ data: {
-        userId, vendorId: contract.vendorId, contractId: contract.id, number: input.number, date: input.date, fileName: fileName(file), data: new Uint8Array(file.buffer), ordersName: ordersFile && fileName(ordersFile),
+        userId, vendorId: contract.vendorId, contractId: contract.id, number: input.number, date: input.date, fileName: fileName(original ?? file), data: new Uint8Array((original ?? file).buffer), ordersName: ordersFile && fileName(ordersFile),
         billed: BigInt(lines.reduce((sum, l) => sum + Math.max(l.total, 0), 0)),
       } });
       await tx.billLine.createMany({ data: lines.map((l, position) => ({ ...l, billId: made.id, position: position + 1, total: BigInt(l.total) })) });
@@ -127,7 +129,11 @@ export class BillsService {
     const bill = await this.db.bill.findUnique({ where: { id: billId }, select: { status: true, vendorId: true, contract: { select: { rules: true } } } });
     if (bill?.status !== 'checking') return;
     const labels = await this.unknownLabels(billId, bill.vendorId);
-    await this.matched(billId, await suggestCharges(labels.map(l => l.label), [...new Map(bill.contract.rules.map(r => [r.charge, r])).values()]));
+    const rules = new Map(bill.contract.rules.map(r => [r.charge, r])), found = await suggestCharges(labels.map(l => l.label), [...rules.values()]);
+    await this.matched(billId, Object.fromEntries(Object.entries(found).map(([label, charge]) => {
+      const part = charge && split(rules.get(charge)?.terms) ? partIn(label) : undefined;
+      return [label, part ? `${charge}#${part}` : charge];
+    })));
   }
   /** Without suggestions the user can still choose every match by hand. */
   matched(billId: string, suggestions: Record<string, string | null>) { return this.db.bill.update({ where: { id: billId }, data: { status: 'needs_labels', suggestions } }); }
@@ -138,7 +144,7 @@ export class BillsService {
     const labels = await this.unknownLabels(id, bill.vendorId);
     const data = labels.map(({ label }) => {
       const charge = chosen[label];
-      if (charge === undefined || (charge !== null && !charges.has(charge))) throw new BadRequestException(`Choose what "${label}" means`);
+      if (charge === undefined || (charge !== null && !charges.has(splitMatch(charge).charge))) throw new BadRequestException(`Choose what "${label}" means`);
       return { vendorId: bill.vendorId, label: labelKey(label), charge };
     });
     await this.db.labelMapping.createMany({ data, skipDuplicates: true });
@@ -168,13 +174,13 @@ export class BillsService {
   private async audit(billId: string) {
     const bill = await this.db.bill.findUniqueOrThrow({ where: { id: billId }, omit: { data: true }, include: { lines: { orderBy: { position: 'asc' } }, orders: true, vendor: { include: { labels: true } }, contract: { include: { rules: true } } } });
     const orders = bill.ordersName ? new Map(bill.orders.map(o => [o.orderId, o.items])) : null;
-    const result = checkBill(bill.lines, bill.contract.rules, new Map(bill.vendor.labels.map(l => [l.label, l.charge])), orders, bill.date);
+    const result = checkBill(bill.lines, bill.contract.rules, new Map(bill.vendor.labels.map(l => [l.label, l.charge])), orders, bill.date, bill.contract.currency as Currency);
     await this.db.$transaction([
       this.db.finding.deleteMany({ where: { line: { billId } } }),
       this.db.finding.createMany({ data: result.findings.map(f => ({ lineId: f.lineId, ruleId: f.ruleId, reason: f.reason, expected: f.expectedAmount, difference: f.difference, calculation: f.calculation })) }),
       this.db.bill.update({ where: { id: billId }, data: { status: 'ready', error: null, overcharged: result.overcharged, undercharged: result.undercharged, needsReview: result.needsReview } }),
     ]);
-    await this.db.log(bill.userId, result.overcharged ? `Found ${formatMoney(result.overcharged)} overcharged on bill ${bill.number}` : `Checked bill ${bill.number}: no overcharges`, `/app/bills/${billId}`);
+    await this.db.log(bill.userId, result.overcharged ? `Found ${formatMoney(result.overcharged, bill.contract.currency as Currency)} overcharged on bill ${bill.number}` : `Checked bill ${bill.number}: no overcharges`, `/app/bills/${billId}`);
     await this.disputes.lookForCredits(billId);
   }
 
@@ -201,7 +207,7 @@ export class BillsService {
     const lines = await this.db.billLine.findMany({ where: { billId: id, finding: { excluded: false, OR: [{ difference: { gt: 0 } }, { reason: 'no_contract_basis' }] } }, include: { finding: true }, orderBy: { position: 'asc' } });
     const amount = (m: bigint | null) => (m === null ? null : (Number(m) / 10_000).toFixed(2));
     return { name: `evidence-${bill.number.replace(/[^\w-]+/g, '-')}.csv`, text: csvText([
-      ['Line', 'Description', 'Order', 'Date', 'Quantity billed', 'Billed', 'Agreed', 'Difference', 'Reason', 'How it was worked out', 'Contract page', 'Clause'],
+      ['Line', 'Description', 'Order', 'Date', 'Quantity billed', `Billed (${bill.contract.currency})`, `Agreed (${bill.contract.currency})`, `Difference (${bill.contract.currency})`, 'Reason', 'How it was worked out', 'Contract page', 'Clause'],
       ...lines.map(l => {
         const f = l.finding!, rule = f.ruleId ? rules.get(f.ruleId) : undefined;
         return [l.position, l.label, l.orderId, l.serviceDate, l.quantity, amount(l.total), amount(f.expected), amount(f.difference), REASONS[f.reason], f.calculation, rule?.page || null, rule?.sourceQuote ?? null];

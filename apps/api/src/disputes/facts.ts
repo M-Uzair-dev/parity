@@ -1,4 +1,4 @@
-import { describeTerms, formatMoney, formatRate, parseMoney, roundToCents, type Money, type Terms } from '../pricing';
+import { currencyIn, describeTerms, formatMoney, formatRate, parseMoney, roundToCents, type Currency, type Money, type Terms } from '../pricing';
 import type { Db } from '../db';
 
 export const ATTACHMENTS = { evidence: 'Evidence CSV', bill: 'Original bill', contract: 'Contract pages' } as const;
@@ -8,8 +8,9 @@ export type Attachment = keyof typeof ATTACHMENTS;
 export async function gatherFacts(db: Db, disputeId: string) {
   const dispute = await db.dispute.findUniqueOrThrow({
     where: { id: disputeId },
-    include: { user: true, messages: { orderBy: { createdAt: 'asc' } }, drafts: { orderBy: { createdAt: 'desc' }, take: 1 }, bill: { omit: { data: true }, include: { vendor: { select: { id: true, name: true } }, contract: { select: { rules: true } } } } },
+    include: { user: true, messages: { orderBy: { createdAt: 'asc' } }, drafts: { orderBy: { createdAt: 'desc' }, take: 1 }, bill: { omit: { data: true }, include: { vendor: { select: { id: true, name: true } }, contract: { select: { rules: true, currency: true } } } } },
   });
+  const currency = dispute.bill.contract.currency as Currency;
   const lines = await db.billLine.findMany({ where: { billId: dispute.billId, finding: { OR: [{ difference: { gt: 0 } }, { reason: 'no_contract_basis' }] } }, include: { finding: true }, orderBy: { position: 'asc' } });
   const rules = new Map(dispute.bill.contract.rules.map(r => [r.id, r]));
 
@@ -17,16 +18,16 @@ export async function gatherFacts(db: Db, disputeId: string) {
   const groups = new Map<string, Group>();
   for (const line of lines) {
     const f = line.finding!, rule = f.ruleId ? rules.get(f.ruleId) : undefined, charge = rule?.name ?? line.label, id = `${charge}|${f.reason}|${rule?.id ?? ''}|${f.excluded}`;
-    const group = groups.get(id) ?? { charge, reason: f.reason, findingIds: [], excluded: f.excluded, lines: 0, billed: 0, agreed: f.expected === null ? null : 0, difference: f.difference === null ? null : 0, rule: rule?.terms ? { terms: describeTerms(rule.terms as unknown as Terms), quote: rule.sourceQuote, page: rule.page } : null, examples: [] };
+    const group = groups.get(id) ?? { charge, reason: f.reason, findingIds: [], excluded: f.excluded, lines: 0, billed: 0, agreed: f.expected === null ? null : 0, difference: f.difference === null ? null : 0, rule: rule?.terms ? { terms: describeTerms(rule.terms as unknown as Terms, currency), quote: rule.sourceQuote, page: rule.page } : null, examples: [] };
     group.findingIds.push(f.id); group.lines++; group.billed += Number(line.total);
     if (group.agreed !== null) group.agreed += Number(f.expected ?? 0);
     if (group.difference !== null) group.difference += Number(f.difference ?? 0);
-    if (group.examples.length < 3) group.examples.push(`Line ${line.position}${line.orderId ? `, order ${line.orderId}` : ''}: ${line.label}, billed ${formatMoney(Number(line.total))}${f.expected === null ? '' : `, agreed ${formatMoney(Number(f.expected))}`}. ${f.calculation}`);
+    if (group.examples.length < 3) group.examples.push(`Line ${line.position}${line.orderId ? `, order ${line.orderId}` : ''}: ${line.label}, billed ${formatMoney(Number(line.total), currency)}${f.expected === null ? '' : `, agreed ${formatMoney(Number(f.expected), currency)}`}. ${f.calculation}`);
     groups.set(id, group);
   }
   const all = [...groups.values()], kept = all.filter(g => !g.excluded);
   return {
-    dispute, groups: all.map((g, i) => ({ ...g, number: i + 1 })), total: kept.reduce((sum, g) => sum + (g.difference ?? 0), 0),
+    dispute, currency, groups: all.map((g, i) => ({ ...g, number: i + 1 })), total: kept.reduce((sum, g) => sum + (g.difference ?? 0), 0),
     claims: kept.filter(g => g.difference !== null), questions: kept.filter(g => g.difference === null),
     lineNumbers: new Set(lines.filter(l => !l.finding!.excluded).map(l => l.position)),
     /** The findings line by line, for checking amounts. */
@@ -35,8 +36,8 @@ export async function gatherFacts(db: Db, disputeId: string) {
 }
 export type Facts = Awaited<ReturnType<typeof gatherFacts>>;
 
-const DOLLARS = /\$\s?(\d[\d,]*(?:\.\d+)?)/g;
-export const amountsIn = (text: string) => [...text.matchAll(DOLLARS)].flatMap(m => { const a = parseMoney(m[1]!.replace(/,$/, '')); return a === null ? [] : [a]; });
+const AMOUNT = /[$£€]\s?(\d[\d,]*(?:\.\d+)?)/g;
+export const amountsIn = (text: string) => [...text.matchAll(AMOUNT)].flatMap(m => { const a = parseMoney(m[1]!.replace(/,$/, '')); return a === null ? [] : [a]; });
 
 /** Amounts in an email that do not come from the findings, the contract, the vendor or the user. */
 export function unknownAmounts(text: string, facts: Facts, extra: Money[] = []): string[] {
@@ -47,7 +48,9 @@ export function unknownAmounts(text: string, facts: Facts, extra: Money[] = []):
   }
   for (const m of dispute.messages) for (const a of amountsIn(m.body)) known.add(a);
   const cents = new Set([...known].map(roundToCents));
-  return [...new Set(amountsIn(text).filter(a => !known.has(a) && !cents.has(a)).map(formatRate))];
+  // the right number in the wrong currency is wrong too
+  const foreign = [...text.matchAll(AMOUNT)].map(m => m[0].replace(/,$/, '')).filter(a => currencyIn(a) !== (facts.currency ?? 'USD') && !dispute.messages.some(m => m.body.includes(a)));
+  return [...new Set([...foreign, ...amountsIn(text).filter(a => !known.has(a) && !cents.has(a)).map(a => formatRate(a, facts.currency))])];
 }
 
 /** Line and page numbers an email mentions that do not belong to these findings. */
@@ -59,12 +62,12 @@ export function wrongReferences(text: string, facts: Facts): string[] {
 
 /** A plain email written by code. Used when the AI is unavailable or its draft keeps failing the checks. */
 export function templateEmail(facts: Facts, kind: 'created' | 'follow_up' | 'reply' | 'credit_missing') {
-  const { dispute, claims, questions, total } = facts, { bill } = dispute, number = bill.number, signature = dispute.user.isGuest ? 'Accounts team' : dispute.user.name;
-  const list = claims.map(g => `- ${g.charge}, ${g.lines} ${g.lines === 1 ? 'line' : 'lines'}: billed ${formatMoney(g.billed)}, agreed ${formatMoney(g.agreed!)}, difference ${formatMoney(g.difference!)}${g.rule?.page ? ` (contract page ${g.rule.page})` : ''}`).join('\n');
-  const ask = questions.length ? `\n\nWe could not find these charges in our contract. Please tell us which clause they come from:\n${questions.map(g => `- ${g.charge}: ${formatMoney(g.billed)}`).join('\n')}` : '';
-  const owed = formatMoney(dispute.agreed === null ? total : Number(dispute.agreed) - Number(dispute.recovered));
+  const { dispute, claims, questions, total } = facts, { bill } = dispute, number = bill.number, money = (m: Money) => formatMoney(m, facts.currency), signature = dispute.user.isGuest ? 'Accounts team' : dispute.user.name;
+  const list = claims.map(g => `- ${g.charge}, ${g.lines} ${g.lines === 1 ? 'line' : 'lines'}: billed ${money(g.billed)}, agreed ${money(g.agreed!)}, difference ${money(g.difference!)}${g.rule?.page ? ` (contract page ${g.rule.page})` : ''}`).join('\n');
+  const ask = questions.length ? `\n\nWe could not find these charges in our contract. Please tell us which clause they come from:\n${questions.map(g => `- ${g.charge}: ${money(g.billed)}`).join('\n')}` : '';
+  const owed = money(dispute.agreed === null ? total : Number(dispute.agreed) - Number(dispute.recovered));
   const opening = {
-    created: total ? `We checked invoice ${number} against our contract and found ${formatMoney(total)} in charges above the agreed prices:\n\n${list}` : `We checked invoice ${number} against our contract and have a question about it.`,
+    created: total ? `We checked invoice ${number} against our contract and found ${money(total)} in charges above the agreed prices:\n\n${list}` : `We checked invoice ${number} against our contract and have a question about it.`,
     follow_up: `We wrote to you about invoice ${number} and have not had a reply yet. The amount in question is ${owed}:\n\n${list}`,
     reply: `Thank you for your reply about invoice ${number}. We have checked it again and our figures are:\n\n${list}`,
     credit_missing: `You agreed to a credit for invoice ${number}. We checked your latest invoice and ${owed} of it is still missing.`,
