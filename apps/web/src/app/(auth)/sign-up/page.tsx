@@ -7,7 +7,6 @@ export const metadata: Metadata = { title: 'Create your account', description: '
 
 export default async function Page() {
   const user = await currentUser();
-  if (user === 'asleep') return <AuthForm mode="sign-up" guest={false} unsure />;
   if (user && !user.isGuest) redirect('/app');
   return <AuthForm mode="sign-up" guest={!!user} />;
 }

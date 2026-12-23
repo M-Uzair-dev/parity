@@ -2,7 +2,7 @@
 
 **An AI agent that finds what your warehouse overcharged, proves it with the contract, and writes the emails that ask for the money back.**
 
-**[Try it live](https://parity.uzairmanan.com)**: choose *Continue as guest* and use the sample files. No account needed. The API runs on a free server, so the first visit may take a minute to wake it.
+**[Try it live](https://parity.uzairmanan.com)**: choose *Continue as guest* and use the sample files. No account needed.
 
 ![A checked bill: $145.16 overcharged on 22 of 166 lines, with the clause and the sum behind the first one](docs/images/bill.webp)
 

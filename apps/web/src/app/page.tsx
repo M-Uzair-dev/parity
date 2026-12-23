@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { WakeServer } from '@/components/WakeServer';
 import { Accuracy } from '@/sections/Accuracy';
 import { Closing } from '@/sections/Closing';
 import { Dispute } from '@/sections/Dispute';
@@ -33,7 +32,6 @@ export default function Page() {
         <Closing />
       </main>
       <Nav />
-      <WakeServer />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
     </>
   );

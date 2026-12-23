@@ -94,7 +94,7 @@ Uploaded files are stored in PostgreSQL. They are at most 10 MB, and a contract 
 ## Smaller choices
 
 - **Polling.** Jobs take a few seconds to a minute. A request every 1.2 seconds is simpler than a socket and survives a restart.
-- **The worker runs inside the API.** One process is enough at this size and fits a free host. The code is already separate, so it can move out later.
+- **The worker runs inside the API.** One process is enough at this size. The code is already separate, so it can move out later.
 - **The sign-in cookie** is `httpOnly` and belongs to the website's own address. Passwords are hashed with scrypt.
 - **Guests** get a real account without an email address, so they go through the same code as everyone else. Signing up keeps their work. Guests older than eight days are deleted when the API starts.
 - **Queue errors** are written once and then counted. Past 100 errors in ten seconds the API stops itself. This came from a real incident: a missing package produced the same error so fast that the log filled 40 GB.
