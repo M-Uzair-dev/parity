@@ -1,14 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import { ArrowRight } from '@/components/icons';
+import { ArrowOut, ArrowRight } from '@/components/icons';
 import { GlassScene, type Painter, type Scene, type SceneHandle } from '@/glass/GlassScene';
 import { PRESETS } from '@/glass/optics';
-import { spring } from '@/glass/spring';
+import { spring, type Moving } from '@/glass/spring';
 
 /** Resting drops: centre as a share of the word box, radius as a share of its height. */
 const DROPS = [[0.13, 0.3, 0.2], [0.47, 0.66, 0.15], [0.565, 0.6, 0.08], [0.93, 0.76, 0.18]] as const;
 const FREE = [0.7, 0.34, 0.25] as const;
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 const paintLight = (ctx: CanvasRenderingContext2D, { width: W, height: H }: Pick<Scene, 'width' | 'height'>) => {
   ctx.fillStyle = '#e4ebfd';
@@ -35,6 +36,16 @@ const paint: Painter = (ctx, scene) => {
   if (!word) return;
   const family = getComputedStyle(document.documentElement).getPropertyValue('--font-grotesk');
   ctx.fillStyle = '#17122b';
+  // The maker's name is drawn too, so the drop bends its letters.
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  for (const [part, text, weight] of [['by', 'Made by', 400], ['name', 'Uzair Manan', 600]] as const) {
+    const at = scene.rect(part);
+    if (!at) continue;
+    ctx.letterSpacing = '0px';
+    ctx.font = `${weight} 18px ${family}`;
+    ctx.fillText(text, at.x, at.y + at.height / 2 + 6.5);
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.letterSpacing = '0px';
@@ -50,6 +61,7 @@ export function Closing() {
   const scene = useRef<SceneHandle>(null);
   const layout = useRef<Scene | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  const onName = useRef(false);
   const wake = useRef<() => void>(() => {});
   const [moving, setMoving] = useState(false);
 
@@ -66,22 +78,37 @@ export function Closing() {
 
   useEffect(() => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Without a mouse the drop has nothing to follow, so it rests on the maker's name.
+    const touch = matchMedia('(hover: none)').matches;
+    const landed = () => onName.current || (touch && !pointer.current);
     const home = () => { const w = layout.current?.rect('word'); return w ? { x: w.x + FREE[0] * w.width, y: w.y + FREE[1] * w.height } : null; };
-    const drop = spring(() => pointer.current ?? home(), at => {
-      const radius = (layout.current?.rect('word')?.height ?? 0) * FREE[2];
+    const goal = () => {
+      const m = landed() ? layout.current?.rect('maker') : null;
+      return m ? { x: m.x + m.width / 2, y: m.y + m.height / 2 } : pointer.current ?? home();
+    };
+    let at: Moving = { x: 0, y: 0, vx: 0, vy: 0 }, spread = 0;
+    /** A round drop, or a pill around the name when `spread` is 1. */
+    const place = () => {
+      const radius = (layout.current?.rect('word')?.height ?? 0) * FREE[2], m = layout.current?.rect('maker');
       if (!radius) return;
       const stretch = Math.min(Math.hypot(at.vx, at.vy) / 110, 0.18) * (Math.abs(at.vx) > Math.abs(at.vy) ? 1 : -1);
-      scene.current?.setBody('free', { ...PRESETS.bead, x: at.x, y: at.y, halfWidth: radius * (1 + stretch), halfHeight: radius * (1 - stretch), radius: radius * (1 - Math.abs(stretch)), bezel: radius * (1 - Math.abs(stretch)), height: radius * 0.68 });
-    }, { stiffness: 0.035, damping: 0.84, onRest: () => setMoving(false) });
+      const k = m ? spread : 0, round = radius * (1 - Math.abs(stretch));
+      const halfWidth = mix(radius * (1 + stretch), (m?.width ?? 0) / 2, k), halfHeight = mix(radius * (1 - stretch), (m?.height ?? 0) / 2, k);
+      scene.current?.setBody('free', { ...PRESETS.bead, x: at.x, y: at.y, halfWidth, halfHeight, radius: Math.min(mix(round, halfHeight, k), halfWidth, halfHeight), bezel: mix(round, 13, k), height: mix(radius * 0.68, 15, k), profile: mix(PRESETS.bead.profile, PRESETS.control.profile, k) });
+    };
+    const drop = spring(goal, to => { at = { ...to }; place(); }, { stiffness: 0.035, damping: 0.84, onRest: () => setMoving(false) });
+    // Counted in hundredths, because a spring rests within a twentieth of its goal.
+    const shape = spring(() => ({ x: landed() ? 100 : 0, y: 0 }), to => { spread = Math.min(Math.max(to.x / 100, 0), 1.04); place(); }, { stiffness: 0.05, damping: 0.8 });
     wake.current = () => {
-      const h = home();
-      if (!h) return;
-      if (!drop.started() || still) { drop.jump(h); return; }
+      const to = still || !drop.started() ? (landed() ? goal() : home()) : null;
+      if (to) { shape.jump({ x: landed() ? 100 : 0, y: 0 }); drop.jump(to); return; }
+      if (!drop.started()) return;
       setMoving(true);
       drop.wake();
+      shape.wake();
     };
     wake.current();
-    return () => { drop.stop(); wake.current = () => {}; };
+    return () => { drop.stop(); shape.stop(); wake.current = () => {}; };
   }, []);
 
   const onMove = (e: PointerEvent<HTMLElement>) => {
@@ -90,6 +117,8 @@ export function Closing() {
     pointer.current = { x: e.clientX - r.x, y: e.clientY - r.y };
     wake.current();
   };
+
+  const land = (on: boolean) => { onName.current = on; wake.current(); };
 
   return (
     <GlassScene ref={scene} paint={paint} onLayout={onLayout} data-testid="closing" data-motion={moving ? 'moving' : 'still'} aria-label="Get started"
@@ -101,7 +130,15 @@ export function Closing() {
         </div>
         <div data-anchor="word" aria-hidden className="mt-16 aspect-[2.72] w-full lg:mt-20"><span className="hidden text-[31vw] leading-none font-semibold tracking-tight group-data-[scene=none]/scene:block">Parity</span></div>
       </div>
-      <footer className="shell mt-14 text-sm"><p>Parity is a portfolio project. All companies and bills shown are fictional.</p></footer>
+      <footer className="shell mt-14 flex flex-col-reverse items-start gap-x-8 gap-y-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <p>Parity is a portfolio project. All companies and bills shown are fictional.</p>
+        <a data-anchor="maker" href="https://uzairmanan.com" target="_blank" rel="noopener" onPointerEnter={e => { if (e.pointerType === 'mouse') land(true); }} onPointerLeave={() => land(false)} onFocus={e => land(e.currentTarget.matches(':focus-visible'))} onBlur={() => land(false)}
+          className="group/maker inline-flex h-13 shrink-0 items-center gap-1.5 rounded-full px-6 text-lg leading-none sm:-mr-6">
+          <span data-anchor="by" className="group-data-[scene=webgl]/scene:opacity-0">Made by</span>{' '}
+          <span data-anchor="name" className="font-semibold group-data-[scene=webgl]/scene:opacity-0">Uzair Manan</span>
+          <ArrowOut className="size-4.5 transition-transform duration-300 group-hover/maker:translate-x-0.5 group-hover/maker:-translate-y-0.5" />
+        </a>
+      </footer>
     </GlassScene>
   );
 }

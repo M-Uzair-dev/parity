@@ -41,3 +41,11 @@ test('the droplets come to rest', async ({ page }) => {
   await expect(scene).toHaveAttribute('data-motion', 'moving');
   await expect(scene).toHaveAttribute('data-motion', 'still', { timeout: 5000 });
 });
+
+test('the footer says who made it', async ({ page }) => {
+  await page.goto('/');
+  const maker = page.getByRole('link', { name: 'Made by Uzair Manan' });
+  await expect(maker).toHaveAttribute('href', 'https://uzairmanan.com');
+  await maker.scrollIntoViewIfNeeded();
+  await expect(maker).toBeInViewport();
+});

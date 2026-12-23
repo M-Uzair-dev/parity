@@ -18,6 +18,7 @@ export const Clip = line(<path d="m20 11.500-8.300 8.300a5 5 0 0 1-7.100-7.100l8
 export const Plus = line(<path d="M12 5v14M5 12h14" />);
 
 export const ArrowRight = line(<path d="M4 12h16m-7-7 7 7-7 7" />);
+export const ArrowOut = line(<path d="M7 17 17 7M8.500 7H17v8.500" />);
 export const ArrowLeft = line(<path d="M20 12H4m7-7-7 7 7 7" />);
 export const Upload = line(<path d="M12 16V4m-5 5 5-5 5 5M4 16v2.500a1.500 1.500 0 0 0 1.500 1.500h13a1.500 1.500 0 0 0 1.500-1.500V16" />);
 export const Download = line(<path d="M12 4v12m-5-5 5 5 5-5M4 16v2.500a1.500 1.500 0 0 0 1.500 1.500h13a1.500 1.500 0 0 0 1.500-1.500V16" />);
