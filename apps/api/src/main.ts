@@ -1,8 +1,12 @@
 import 'reflect-metadata';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { env } from './env';
+
+// Node gives each connection attempt a quarter of a second, which is too short when the database is on another continent.
+setDefaultAutoSelectFamilyAttemptTimeout(10_000);
 
 const app = await NestFactory.create(AppModule);
 app.setGlobalPrefix('api');

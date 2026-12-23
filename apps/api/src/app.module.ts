@@ -13,13 +13,14 @@ import { DisputeAgent } from './disputes/agent';
 import { DisputesController } from './disputes/disputes.controller';
 import { DisputesService } from './disputes/disputes.service';
 import { env } from './env';
+import { HealthController } from './health.controller';
 import { Queue } from './queue';
 import { Worker } from './worker';
 
 // tsx does not emit constructor types, so every dependency is named with @Inject.
 @Module({
   imports: [JwtModule.register({ secret: env.JWT_SECRET, signOptions: { expiresIn: `${SESSION_DAYS}d` } })],
-  controllers: [AuthController, DashboardController, ContractsController, BillsController, DisputesController],
+  controllers: [HealthController, AuthController, DashboardController, ContractsController, BillsController, DisputesController],
   providers: [Db, Queue, Worker, ContractsService, BillsService, DisputesService, DisputeAgent, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AppModule {}

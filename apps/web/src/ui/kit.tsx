@@ -38,7 +38,7 @@ export function Working({ title, children }: { title: string; children?: ReactNo
 }
 
 export function Loading({ error }: { error?: Error | null }) {
-  return error ? <div className="pt-14"><Problem>{error.message}</Problem></div> : <div role="status" aria-label="Loading" className="late pt-24"><div className="working mx-auto w-40" /></div>;
+  return error ? <div className="pt-14"><Problem>{error.message}</Problem></div> : <div role="status" aria-label="Loading" className="late pt-24"><div className="working mx-auto w-40" /><p className="late mt-6 text-center text-soft" style={{ animationDelay: '4s' }}>The server may have been asleep. It needs about a minute to start.</p></div>;
 }
 
 export function Empty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
