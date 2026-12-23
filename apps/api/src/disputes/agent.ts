@@ -9,7 +9,7 @@ import { chat, geminiSchema, PATIENCE } from '../ai';
 import { Db } from '../db';
 import { env } from '../env';
 import type { DisputeEvent } from '../queue';
-import { gatherFacts, templateEmail, unknownAmounts, wrongReferences, type Attachment, type Facts } from './facts';
+import { chargeTotals, gatherFacts, templateEmail, unknownAmounts, wrongReferences, type Attachment, type Facts } from './facts';
 
 /** Thinking steps for one event. A run that needs more falls back to the plain email. */
 const MAX_STEPS = 8;
@@ -107,8 +107,8 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
     const { dispute, groups, total } = facts, money = (m: Money) => formatMoney(m, facts.currency);
     return [
       tool(() => JSON.stringify({
-        invoice: dispute.bill.number, date: dispute.bill.date, total_overcharged: money(total),
-        groups: groups.filter(g => !g.excluded).map(g => ({ number: g.number, charge: g.charge, reason: g.reason, lines: g.lines, billed: money(g.billed), agreed: g.agreed === null ? null : money(g.agreed), overcharged: g.difference === null ? null : money(g.difference), agreed_price: g.rule?.terms ?? null, contract_page: g.rule?.page || null })),
+        invoice: dispute.bill.number, date: dispute.bill.date, total_overcharged: money(total), overcharged_by_charge: Object.fromEntries(chargeTotals(groups).map(t => [t.charge, money(t.total)])),
+        groups: groups.filter(g => !g.excluded).map(g => ({ number: g.number, charge: g.charge, reason: g.reason, lines: g.lines, billed: money(g.billed), agreed: g.agreed === null ? null : money(g.agreed), overcharged: g.difference === null ? null : money(g.difference), agreed_price: g.rule?.terms ?? null, contract_page: g.rule?.page || null, example: g.examples[0] ?? null })),
       }), { name: 'get_findings', description: 'The overcharges and open questions on this bill, grouped, with totals', schema: z.object({}) }),
       tool(({ group }) => { const g = groups.find(x => x.number === group && !x.excluded); return g ? JSON.stringify({ clause: g.rule?.quote.replaceAll(' | ', ', ') ?? 'The contract has no clause for this charge', page: g.rule?.page || null, examples: g.examples }) : 'No such group'; },
         { name: 'get_clause', description: 'The contract clause and example lines behind one finding group', schema: z.object({ group: z.number().int() }) }),
@@ -133,22 +133,24 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
     return `${what}\n\nVendor: ${dispute.bill.vendor.name}. Sign the email as: ${sign}. Today is ${new Date().toISOString().slice(0, 10)}.`;
   }
 
-  private graph() {
-    const lookups = async (state: typeof State.State) => { const facts = await gatherFacts(this.db, state.disputeId); return { facts, tools: this.tools(facts) }; };
+  private graph(disputeId: string) {
+    // The claim cannot change while the agent works on it, so one read is enough for the whole run.
+    let read: Promise<Facts> | undefined;
+    const factsOnce = () => (read ??= gatherFacts(this.db, disputeId));
     const no = () => 'Handed in';
     const handIns = (event: DisputeEvent) => event.type === 'reply'
       ? [tool(no, { name: 'hand_in_reading', description: 'Finish: what the reply means, and the next email', schema: geminiSchema(Reading) })]
       : [tool(no, { name: 'hand_in_draft', description: 'Finish: the email', schema: geminiSchema(Draft) }), ...(event.type === 'rewrite' ? [tool(no, { name: 'suggest_leaving_out', description: 'Finish: ask the user to confirm removing findings from the claim', schema: geminiSchema(LeaveOut) })] : [])];
 
     return new StateGraph(State)
-      .addNode('prepare', async s => ({ messages: { restart: [new SystemMessage(RULES), new HumanMessage(this.task(s.event, await gatherFacts(this.db, s.disputeId)))] }, steps: 0, outcome: null }))
+      .addNode('prepare', async s => ({ messages: { restart: [new SystemMessage(RULES), new HumanMessage(this.task(s.event, await factsOnce()))] }, steps: 0, outcome: null }))
       .addNode('think', async s => {
-        const { tools } = await lookups(s);
+        const tools = this.tools(await factsOnce());
         const answer = await chat().bindTools([...tools, ...handIns(s.event)], { tool_choice: 'any' }).invoke(s.messages, PATIENCE);
         return { messages: [answer], steps: s.steps + 1 };
       })
       .addNode('act', async s => {
-        const { facts, tools } = await lookups(s), calls = (s.messages.at(-1) as AIMessage).tool_calls ?? [], results: BaseMessage[] = [];
+        const facts = await factsOnce(), tools = this.tools(facts), calls = (s.messages.at(-1) as AIMessage).tool_calls ?? [], results: BaseMessage[] = [];
         for (const call of calls) {
           const lookup = tools.find(t => t.name === call.name);
           const result = lookup ? String(await lookup.invoke(call.args).catch(() => 'That lookup failed. Check the arguments.')) : judge(call.name, call.args, facts, s.event);
@@ -159,7 +161,7 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
       })
       .addNode('fall_back', async s => {
         this.log.warn(`No accepted answer for ${s.event.type}. Using the plain email`);
-        return { outcome: fallback(await gatherFacts(this.db, s.disputeId), s.event) };
+        return { outcome: fallback(await factsOnce(), s.event) };
       })
       .addEdge(START, 'prepare').addEdge('prepare', 'think').addEdge('think', 'act').addEdge('fall_back', END)
       .addConditionalEdges('act', s => (s.outcome ? END : s.steps >= MAX_STEPS ? 'fall_back' : 'think'), [END, 'think', 'fall_back'])
@@ -168,7 +170,7 @@ export class DisputeAgent implements OnModuleInit, OnApplicationShutdown {
 
   /** One thread per dispute. A run cut off half way carries on from its last finished step. */
   async run(disputeId: string, event: DisputeEvent): Promise<Outcome> {
-    const graph = this.graph(), config = { configurable: { thread_id: disputeId }, recursionLimit: MAX_STEPS * 2 + 6 };
+    const graph = this.graph(disputeId), config = { configurable: { thread_id: disputeId }, recursionLimit: MAX_STEPS * 2 + 6 };
     const saved = await graph.getState(config), same = (saved.values as Partial<typeof State.State>).event?.eventId === event.eventId;
     if (same && !saved.next.length && saved.values.outcome) return saved.values.outcome;
     const end = await graph.invoke(same && saved.next.length ? null : { disputeId, event }, config);

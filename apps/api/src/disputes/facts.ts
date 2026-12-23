@@ -36,12 +36,19 @@ export async function gatherFacts(db: Db, disputeId: string) {
 }
 export type Facts = Awaited<ReturnType<typeof gatherFacts>>;
 
+/** One kind of charge can have several findings, such as a wrong price and a wrong quantity. Added up here, so the agent never has to. */
+export function chargeTotals(groups: Pick<Facts['groups'][number], 'charge' | 'difference' | 'excluded'>[]): { charge: string; total: Money }[] {
+  const totals = new Map<string, Money>();
+  for (const g of groups) if (!g.excluded && g.difference !== null) totals.set(g.charge, (totals.get(g.charge) ?? 0) + g.difference);
+  return [...totals].map(([charge, total]) => ({ charge, total }));
+}
+
 const AMOUNT = /[$£€]\s?(\d[\d,]*(?:\.\d+)?)/g;
 export const amountsIn = (text: string) => [...text.matchAll(AMOUNT)].flatMap(m => { const a = parseMoney(m[1]!.replace(/,$/, '')); return a === null ? [] : [a]; });
 
 /** Amounts in an email that do not come from the findings, the contract, the vendor or the user. */
 export function unknownAmounts(text: string, facts: Facts, extra: Money[] = []): string[] {
-  const { dispute, groups, total, amounts } = facts, known = new Set<Money>([total, Number(dispute.bill.billed), Number(dispute.agreed ?? 0), total - Number(dispute.agreed ?? 0), Number(dispute.recovered), Number(dispute.agreed ?? total) - Number(dispute.recovered), ...amounts, ...extra]);
+  const { dispute, groups, total, amounts } = facts, known = new Set<Money>([total, Number(dispute.bill.billed), Number(dispute.agreed ?? 0), total - Number(dispute.agreed ?? 0), Number(dispute.recovered), Number(dispute.agreed ?? total) - Number(dispute.recovered), ...amounts, ...chargeTotals(groups).map(t => t.total), ...extra]);
   for (const g of groups) if (!g.excluded) {
     for (const m of [g.billed, g.agreed, g.difference]) if (m !== null) known.add(m);
     if (g.rule) for (const m of amountsIn(`${g.rule.quote} ${g.rule.terms} ${g.examples.join(' ')}`)) known.add(m);

@@ -4,7 +4,7 @@ import { BadFile, csvText, parseBill, parseDate, parseOrders } from '../src/bill
 import { verify } from '../src/contracts/reader';
 import { hasNumber, type RuleFormValue } from '../src/contracts/rule-form';
 import { judge } from '../src/disputes/agent';
-import { templateEmail, type Facts } from '../src/disputes/facts';
+import { chargeTotals, templateEmail, unknownAmounts, type Facts } from '../src/disputes/facts';
 
 const $ = (t: string) => parseMoney(t)!;
 
@@ -59,6 +59,11 @@ describe('the agent cannot hand in something untrue', () => {
   test('line breaks the AI wrote as text become real ones, in first emails and in answers', () => {
     expect(draft('Hello,\\n\\nWe were charged $129.00 too much on this bill.\\nThanks')).toMatchObject({ body: 'Hello,\n\nWe were charged $129.00 too much on this bill.\nThanks' });
     expect(reading({ outcome: 'refused', answer: { subject: 'Re', body: 'Hello,\\r\\n\\r\\nPlease look at the storage charge on this bill again.' } })).toMatchObject({ answer: { body: 'Hello,\n\nPlease look at the storage charge on this bill again.' } });
+  });
+  test('the total of one kind of charge may be used, even when it has several findings', () => {
+    const more = { ...facts, groups: [...facts.groups.filter(g => !g.excluded), { ...facts.groups[0]!, number: 9, reason: 'duplicate', difference: $('5') }] } as unknown as Facts;
+    expect(chargeTotals(more.groups)).toContainEqual({ charge: 'Storage', total: $('131') });
+    expect(unknownAmounts('Storage was $131.00 too much, not $132.00.', more)).toEqual(['$132.00']);
   });
   test('dropping a charge is only ever suggested', () => expect(judge('suggest_leaving_out', { groups: [2] }, facts, { eventId: 'e', type: 'rewrite', note: 'x' })).toEqual({ kind: 'leave_out', findingIds: ['f2'], amount: $('3') }));
   test('the plain email passes the same checks', () => { const t = templateEmail(facts, 'created'); expect(judge('hand_in_draft', t, facts, { eventId: 'e', type: 'created' })).toMatchObject({ kind: 'draft' }); });
