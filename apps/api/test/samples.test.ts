@@ -84,12 +84,12 @@ const check = (
 
 test("every planted mistake on the March bill is found, and nothing else", () => {
   const { audit } = check(
-      "northdock-invoice-20931.csv",
-      "orders-2026-03.csv",
-      "2026-03-31",
-    ),
-    count = (reason: string) =>
-      audit.findings.filter((f) => f.reason === reason).length;
+    "northdock-invoice-20931.csv",
+    "orders-2026-03.csv",
+    "2026-03-31",
+  );
+  const count = (reason: string) =>
+    audit.findings.filter((f) => f.reason === reason).length;
   expect(audit.overcharged).toBe($("145.16"));
   expect({
     price: count("wrong_price"),

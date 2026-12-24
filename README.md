@@ -155,7 +155,7 @@ The glass isn't a blur effect. On the landing page, a WebGL shader written for t
 | How contract prices are read and verified | [`contracts/reader.ts`](apps/api/src/contracts/reader.ts), [`contracts/verify-rule.ts`](apps/api/src/contracts/verify-rule.ts) |
 | The calculator | [`pricing/audit.ts`](apps/api/src/pricing/audit.ts) |
 | Crash recovery | [`worker.ts`](apps/api/src/worker.ts), [`disputes/dispute-runner.service.ts`](apps/api/src/disputes/dispute-runner.service.ts) |
-| Tests that try to get false claims through | [`checks.test.ts`](apps/api/test/checks.test.ts) |
+| Tests that try to get false claims through | [`dispute-checks.test.ts`](apps/api/test/dispute-checks.test.ts), [`contract-checks.test.ts`](apps/api/test/contract-checks.test.ts) |
 
 ## Run it on your computer
 

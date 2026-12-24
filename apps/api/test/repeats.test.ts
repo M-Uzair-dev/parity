@@ -34,12 +34,12 @@ const QUOTE =
   "Shipping labels cost $2.20 each. In any month with more than 100 labels, every label is charged at $1.95.";
 
 test("a volume price listed a second time as a plain price is dropped", () => {
-  const tiered = rule("labels", QUOTE, TIERS),
-    plain = rule("labels_base", "Shipping labels cost $2.20 each.", {
-      type: "per_unit",
-      unitPrice: 22000,
-      unit: "label",
-    });
+  const tiered = rule("labels", QUOTE, TIERS);
+  const plain = rule("labels_base", "Shipping labels cost $2.20 each.", {
+    type: "per_unit",
+    unitPrice: 22000,
+    unit: "label",
+  });
   expect(withoutRepeats([plain, tiered])).toEqual([tiered]);
   const asked = rule("labels", QUOTE, null, {
     status: "needs_answer",

@@ -3,8 +3,8 @@ import { errorGuard } from "../src/errors";
 
 const make = () => {
   const lines: string[] = [];
-  let stopped = 0,
-    now = 0;
+  let stopped = 0;
+  let now = 0;
   const guard = errorGuard({
     report: (line) => lines.push(line),
     stop: () => {

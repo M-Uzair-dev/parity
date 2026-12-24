@@ -14,7 +14,7 @@ import {
   type Terms,
 } from "../src/pricing";
 
-const m = (t: string) => parseMoney(t)!;
+const money = (text: string) => parseMoney(text)!;
 
 test("pounds and euros are read and shown", () => {
   expect(
@@ -77,7 +77,7 @@ Labels cost £1.10 for up to 100 a month.`;
         unit: "label",
         sourceQuote: "Labels cost £1.10 for up to 100 a month.",
       }),
-    ).toMatchObject({ status: "ready", terms: { unitPrice: m("1.10") } });
+    ).toMatchObject({ status: "ready", terms: { unitPrice: money("1.10") } });
     expect(
       read({
         price: "$1.10",
@@ -86,6 +86,7 @@ Labels cost £1.10 for up to 100 a month.`;
       }).problem,
     ).toContain("not in pounds");
   });
+
   test.each<[string, Partial<RuleFormValue>]>([
     [
       "up to £95",
@@ -143,6 +144,7 @@ Labels cost £1.10 for up to 100 a month.`;
       ],
     ]);
   });
+
   test("first and extra items on two table rows are one rule", () => {
     const rule = read({
       type: "first_plus_additional",
@@ -160,6 +162,7 @@ Labels cost £1.10 for up to 100 a month.`;
     });
     expect(rule.sourceQuote).toContain("Additional item handling | £0.35");
   });
+
   test("a weight limit stays with the price", () => {
     const { terms } = read({
       price: "£3.20",
@@ -187,26 +190,26 @@ describe("a bill in pounds", () => {
   const rules = [
     rule("pick", {
       type: "first_plus_additional",
-      firstPrice: m("2.40"),
-      additionalPrice: m("0.35"),
+      firstPrice: money("2.40"),
+      additionalPrice: money("0.35"),
     }),
     rule("dispatch", {
       type: "per_unit",
-      unitPrice: m("3.20"),
+      unitPrice: money("3.20"),
       unit: "parcel",
       limit: "2 kg",
     }),
   ];
   const labels = new Map([
-      ["first item", "pick#first"],
-      ["additional item", "pick#extra"],
-      ["dispatch", "dispatch"],
-      ["pick", "pick"],
-    ]),
-    orders = new Map([
-      ["A", 1],
-      ["B", 3],
-    ]);
+    ["first item", "pick#first"],
+    ["additional item", "pick#extra"],
+    ["dispatch", "dispatch"],
+    ["pick", "pick"],
+  ]);
+  const orders = new Map([
+    ["A", 1],
+    ["B", 3],
+  ]);
   const check = (...lines: [string, string, number, string][]) =>
     checkBill({
       lines: lines.map(([label, orderId, quantity, total], i) => ({
@@ -215,7 +218,7 @@ describe("a bill in pounds", () => {
         orderId,
         serviceDate: null,
         quantity,
-        total: BigInt(m(total)),
+        total: BigInt(money(total)),
       })),
       rules,
       labels,
@@ -248,12 +251,14 @@ describe("a bill in pounds", () => {
       ),
     ).toEqual([["1", "duplicate", 7000]]);
   });
+
   test("a parcel billed above a weight-limited price is for review, not a claim", () => {
     expect(check(["Dispatch", "A", 1, "3.20"])).toEqual([]);
     expect(check(["Dispatch", "A", 1, "4.10"])).toMatchObject([
       ["0", "cannot_check", null, expect.stringContaining("up to 2 kg")],
     ]);
   });
+
   test("labels say which part they mean", () =>
     expect(
       [
@@ -266,18 +271,20 @@ describe("a bill in pounds", () => {
     ).toEqual(["first", "extra", "extra", undefined, undefined]));
 
   const columns = {
-      label: "Item",
-      quantity: "Qty",
-      total: "Total (£)",
-      date: "Date",
-    },
-    file = Buffer.from("Item,Qty,Total (£),Date\nPick,1,£2.40,03/11/2026");
+    label: "Item",
+    quantity: "Qty",
+    total: "Total (£)",
+    date: "Date",
+  };
+  const file = Buffer.from("Item,Qty,Total (£),Date\nPick,1,£2.40,03/11/2026");
+
   test("dates are read day first", () => {
     expect(parseBill(file, columns, "GBP")).toMatchObject([
       { total: 24000, serviceDate: "2026-11-03" },
     ]);
     expect(parseDate("3 Nov 2026")).toBe("2026-11-03");
   });
+
   test("a bill in another currency than its contract is refused", () =>
     expect(() => parseBill(file, columns, "USD")).toThrow(BadFile));
 });

@@ -192,9 +192,13 @@ test("a fixed fee billed twice is a duplicate", () => {
 
 test("order data replaces the billed quantity only where it can", () => {
   const orders = new Map([["A", 3]]);
-  const perItem = rule("x", { type: "per_unit", unitPrice: 1, unit: "item" }),
-    perOrder = rule("x", { type: "per_unit", unitPrice: 1, unit: "order" }),
-    perPallet = rule("x", { type: "per_unit", unitPrice: 1, unit: "pallet" });
+  const perItem = rule("x", { type: "per_unit", unitPrice: 1, unit: "item" });
+  const perOrder = rule("x", { type: "per_unit", unitPrice: 1, unit: "order" });
+  const perPallet = rule("x", {
+    type: "per_unit",
+    unitPrice: 1,
+    unit: "pallet",
+  });
   const billed = { orderId: "A", billedQuantity: 5 };
   expect(
     [perItem, perOrder, perPallet].map((r) =>
