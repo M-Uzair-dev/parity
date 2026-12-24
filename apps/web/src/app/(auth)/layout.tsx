@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { Logo } from '@/components/Logo';
-import { AuthExample } from '@/ui/AuthExample';
+import type { ReactNode } from "react";
+import { Logo } from "@/components/Logo";
+import { AuthExample } from "@/ui/AuthExample";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (

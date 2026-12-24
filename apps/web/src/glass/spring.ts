@@ -7,13 +7,26 @@ const STEP = 1 / 60;
  * A small weight on a spring, stepped at a fixed rate so it feels the same at 60 and 120 Hz.
  * Runs only while it is moving.
  */
-export function spring(goal: () => Point | null, draw: (at: Moving) => void, { stiffness = 0.075, damping = 0.78, onRest = () => {} } = {}) {
-  let at: Moving | null = null, frame = 0, last = 0, carry = 0;
+export function spring(
+  goal: () => Point | null,
+  draw: (at: Moving) => void,
+  { stiffness = 0.075, damping = 0.78, onRest = () => {} } = {},
+) {
+  let at: Moving | null = null,
+    frame = 0,
+    last = 0,
+    carry = 0;
 
-  const settle = (p: Point) => { at = { x: p.x, y: p.y, vx: 0, vy: 0 }; draw(at); };
+  const settle = (p: Point) => {
+    at = { x: p.x, y: p.y, vx: 0, vy: 0 };
+    draw(at);
+  };
   const tick = (now: number) => {
     const to = goal();
-    if (!to || !at) { frame = 0; return; }
+    if (!to || !at) {
+      frame = 0;
+      return;
+    }
     carry = Math.min(carry + (now - last) / 1000, 0.1);
     last = now;
     for (; carry >= STEP; carry -= STEP) {
@@ -22,10 +35,20 @@ export function spring(goal: () => Point | null, draw: (at: Moving) => void, { s
       at.x += at.vx;
       at.y += at.vy;
     }
-    if (Math.abs(at.vx) + Math.abs(at.vy) + Math.abs(to.x - at.x) + Math.abs(to.y - at.y) > 0.05) {
+    if (
+      Math.abs(at.vx) +
+        Math.abs(at.vy) +
+        Math.abs(to.x - at.x) +
+        Math.abs(to.y - at.y) >
+      0.05
+    ) {
       draw(at);
       frame = requestAnimationFrame(tick);
-    } else { frame = 0; settle(to); onRest(); }
+    } else {
+      frame = 0;
+      settle(to);
+      onRest();
+    }
   };
 
   return {
@@ -38,6 +61,9 @@ export function spring(goal: () => Point | null, draw: (at: Moving) => void, { s
       carry = 0;
       frame = requestAnimationFrame(tick);
     },
-    stop() { cancelAnimationFrame(frame); frame = 0; },
+    stop() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    },
   };
 }

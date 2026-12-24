@@ -9,7 +9,12 @@
     "build": "pnpm --filter web build",
     "test": "vitest run",
     "e2e": "pnpm --filter web e2e",
-    "typecheck": "pnpm -r --parallel typecheck"
+    "typecheck": "pnpm -r --parallel typecheck",
+    "format": "prettier --write ."
   },
-  "devDependencies": { "vitest": "^5.1.2", "typescript": "^5.9.0" }
+  "devDependencies": {
+    "prettier": "3.10.3",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
 }

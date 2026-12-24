@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+*.md
+*.yml
+*.yaml
+.next
+.agents
+**/src/generated
+apps/web/next-env.d.ts

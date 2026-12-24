@@ -1,5 +1,7 @@
-import type { Metadata } from 'next';
-import { NewContract } from '@/screens/NewContract';
+import type { Metadata } from "next";
+import { NewContract } from "@/screens/NewContract";
 
-export const metadata: Metadata = { title: 'Add a contract' };
-export default function Page() { return <NewContract />; }
+export const metadata: Metadata = { title: "Add a contract" };
+export default function Page() {
+  return <NewContract />;
+}

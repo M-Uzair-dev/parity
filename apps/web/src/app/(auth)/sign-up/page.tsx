@@ -1,12 +1,17 @@
-import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { currentUser } from '@/lib/session';
-import { AuthForm } from '@/ui/AuthForm';
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/session";
+import { AuthForm } from "@/ui/AuthForm";
 
-export const metadata: Metadata = { title: 'Create your account', description: 'Create a free Parity account, or continue as a guest, and check your first warehouse bill in a few minutes.', alternates: { canonical: '/sign-up' } };
+export const metadata: Metadata = {
+  title: "Create your account",
+  description:
+    "Create a free Parity account, or continue as a guest, and check your first warehouse bill in a few minutes.",
+  alternates: { canonical: "/sign-up" },
+};
 
 export default async function Page() {
   const user = await currentUser();
-  if (user && !user.isGuest) redirect('/app');
+  if (user && !user.isGuest) redirect("/app");
   return <AuthForm mode="sign-up" guest={!!user} />;
 }

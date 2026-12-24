@@ -1,8 +1,10 @@
-import { Controller, Get, HttpCode } from '@nestjs/common';
-import { Public } from './auth/guard';
+import { Controller, Get, HttpCode } from "@nestjs/common";
+import { Public } from "./auth/guard";
 
 /** Shows that the server is up. It never touches the database. */
-@Controller('health')
+@Controller("health")
 export class HealthController {
-  @Public() @Get() @HttpCode(204) check() { /* answering is enough */ }
+  @Public() @Get() @HttpCode(204) check() {
+    /* answering is enough */
+  }
 }
