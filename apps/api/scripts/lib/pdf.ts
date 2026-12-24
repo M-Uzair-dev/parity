@@ -85,16 +85,14 @@ export async function makePdf(
         if (i === b.table.length - 1) y -= 14;
       });
   }
-  pdf
-    .getPages()
-    .forEach((p, i, all) =>
-      p.drawText(`Page ${i + 1} of ${all.length}`, {
-        x: W / 2 - 24,
-        y: 34,
-        size: 8.5,
-        font: body,
-        color: ink,
-      }),
-    );
+  pdf.getPages().forEach((p, i, all) =>
+    p.drawText(`Page ${i + 1} of ${all.length}`, {
+      x: W / 2 - 24,
+      y: 34,
+      size: 8.5,
+      font: body,
+      color: ink,
+    }),
+  );
   return pdf.save();
 }

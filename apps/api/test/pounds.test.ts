@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { checkBill, partIn } from "../src/bills/check";
 import { BadFile, parseBill, parseDate } from "../src/bills/csv";
-import { verify } from "../src/contracts/reader";
+import { verifyRule } from "../src/contracts/verify-rule";
 import type { RuleFormValue } from "../src/contracts/rule-form";
-import { amountsIn, unknownAmounts, type Facts } from "../src/disputes/facts";
+import { amountsIn, unknownAmounts } from "../src/disputes/email-checks";
+import type { Facts } from "../src/disputes/facts";
 import {
   currencyIn,
   describeTerms,
@@ -44,7 +45,7 @@ Provider may apply its then-current administration factor, not exceeding 12%, to
 Provider may apply a monthly account servicing charge of up to £95. It may be waived.
 Labels cost £1.10 for up to 100 a month.`;
   const read = (over: Partial<RuleFormValue>) =>
-    verify(
+    verifyRule(
       {
         charge: "x",
         name: "X",
@@ -207,8 +208,8 @@ describe("a bill in pounds", () => {
       ["B", 3],
     ]);
   const check = (...lines: [string, string, number, string][]) =>
-    checkBill(
-      lines.map(([label, orderId, quantity, total], i) => ({
+    checkBill({
+      lines: lines.map(([label, orderId, quantity, total], i) => ({
         id: String(i),
         label,
         orderId,
@@ -219,9 +220,9 @@ describe("a bill in pounds", () => {
       rules,
       labels,
       orders,
-      "2026-11-30",
-      "GBP",
-    ).findings.map((f) => [f.lineId, f.reason, f.difference, f.calculation]);
+      date: "2026-11-30",
+      currency: "GBP",
+    }).findings.map((f) => [f.lineId, f.reason, f.difference, f.calculation]);
 
   test("first and extra items on two lines are checked separately", () => {
     expect(

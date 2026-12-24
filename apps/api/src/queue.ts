@@ -4,6 +4,7 @@ import { Redis } from "ioredis";
 import { env } from "./env";
 import { onError } from "./errors";
 
+/** Something that wakes the dispute agent. */
 export type DisputeEvent = { eventId: string } & (
   | { type: "created" }
   | { type: "follow_up" }
@@ -11,13 +12,17 @@ export type DisputeEvent = { eventId: string } & (
   | { type: "reply"; messageId: string }
   | { type: "credit_missing"; billNumber: string; found: number }
 );
+
+/** Every kind of background job, with the data it needs. */
 export type Jobs = {
   read: { fileId: string };
   match: { billId: string };
   dispute: { disputeId: string; event: DisputeEvent };
   remind: { disputeId: string; sentAt: string };
 };
+
 export const QUEUE = "parity";
+
 /** Waits for Redis to come back instead of giving up on a command. */
 export const redis = () =>
   new Redis(env.REDIS_URL, { maxRetriesPerRequest: null }).on("error", onError);
@@ -46,6 +51,7 @@ export class Queue implements OnApplicationShutdown {
       removeOnFail: true,
     });
   }
+
   async onApplicationShutdown() {
     await this.queue.close();
     this.connection.disconnect();

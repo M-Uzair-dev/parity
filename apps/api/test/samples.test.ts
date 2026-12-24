@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { checkBill } from "../src/bills/check";
 import { parseBill, parseOrders } from "../src/bills/csv";
 import { readPages } from "../src/contracts/pdf";
-import { findQuote } from "../src/contracts/rule-form";
+import { findQuotePage } from "../src/contracts/quote-checks";
 
 const read = (name: string) =>
   readFileSync(new URL(`../../web/public/samples/${name}`, import.meta.url));
@@ -69,15 +69,16 @@ const check = (
   }).map((l, i) => ({ ...l, id: String(i), total: BigInt(l.total) }));
   return {
     lines,
-    audit: checkBill(
+    audit: checkBill({
       lines,
-      RULES,
-      LABELS,
-      withOrders
+      rules: RULES,
+      labels: LABELS,
+      orders: withOrders
         ? parseOrders(read(orders), { orderId: "Order ID", items: "Items" })
         : null,
       date,
-    ),
+      currency: "USD",
+    }),
   };
 };
 
@@ -130,9 +131,9 @@ test("a price in a table stays on the same line as its service", async () => {
   expect(pages).toHaveLength(3);
   expect(pages[1]).toContain("Pallet storage | per pallet per month | $15.00");
   expect(
-    findQuote("Pallet storage per pallet per month $15.00", pages, 1),
+    findQuotePage("Pallet storage per pallet per month $15.00", pages, 1),
   ).toBe(2);
   expect(
-    findQuote("Pallet storage per pallet per month $16.00", pages, 1),
+    findQuotePage("Pallet storage per pallet per month $16.00", pages, 1),
   ).toBeNull();
 });

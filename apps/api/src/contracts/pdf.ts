@@ -3,84 +3,115 @@ import { getDocumentProxy } from "unpdf";
 /** A problem the user can act on. Trying again will not help. */
 export class UnreadableFile extends Error {}
 
+const MAX_PAGES = 60;
+/** A file with fewer characters than this is most likely a scan. */
+const MIN_CHARACTERS = 80;
+
+/** A bit of text and where it stands on the page. */
 type Piece = {
   text: string;
   x: number;
+  /** Height on the page. In a PDF it grows upwards. */
   y: number;
   width: number;
-  size: number;
+  fontSize: number;
 };
 
 /**
- * Text of each page, line by line. Pieces on the same height become one line and wide gaps become " | ",
- * so a price in a table stays beside the service it belongs to.
+ * The text of each page, line by line. A PDF only stores pieces of text with a position,
+ * so lines are rebuilt from them. Wide gaps become " | ", which keeps a price in a table beside its service.
  */
 export async function readPages(data: Uint8Array): Promise<string[]> {
-  let pdf;
-  try {
-    pdf = await getDocumentProxy(new Uint8Array(data));
-  } catch (e) {
-    if (e instanceof Error && /password/i.test(e.name + e.message))
-      throw new UnreadableFile(
-        "This PDF is locked with a password. Save a copy without the password and upload that.",
-      );
-    throw new UnreadableFile("This file could not be opened as a PDF.");
-  }
-  if (pdf.numPages > 60)
+  const pdf = await openPdf(data);
+  if (pdf.numPages > MAX_PAGES) {
     throw new UnreadableFile(
-      "This PDF has more than 60 pages. Upload only the pages about prices.",
+      `This PDF has more than ${MAX_PAGES} pages. Upload only the pages about prices.`,
     );
+  }
 
   const pages: string[] = [];
-  for (let n = 1; n <= pdf.numPages; n++) {
-    const { items } = await (await pdf.getPage(n)).getTextContent();
-    const pieces = items.flatMap((i): Piece[] =>
-      "str" in i && i.str.trim()
-        ? [
-            {
-              text: i.str,
-              x: i.transform[4],
-              y: i.transform[5],
-              width: i.width,
-              size: Math.abs(i.transform[3]) || 10,
-            },
-          ]
-        : [],
-    );
-    const lines: Piece[][] = [];
-    for (const p of pieces.sort((a, b) => b.y - a.y || a.x - b.x)) {
-      const line = lines.at(-1);
-      if (line && Math.abs(line[0]!.y - p.y) < p.size * 0.4) line.push(p);
-      else lines.push([p]);
-    }
-    pages.push(
-      lines
-        .map((line) =>
-          line
-            .sort((a, b) => a.x - b.x)
-            .reduce((text, p, i) => {
-              const before = line[i - 1];
-              if (!before) return p.text.trim();
-              const gap = p.x - (before.x + before.width);
-              return (
-                text +
-                (gap > p.size * 1.6
-                  ? " | "
-                  : gap > p.size * 0.12 ||
-                      /\s$/.test(before.text) ||
-                      /^\s/.test(p.text)
-                    ? " "
-                    : "") +
-                p.text.trim()
-              );
-            }, ""),
-        )
-        .join("\n"),
-    );
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const page = await pdf.getPage(number);
+    const pieces = await readPieces(page);
+    const lines = groupIntoLines(pieces);
+    pages.push(lines.map(joinLine).join("\n"));
   }
-  if (pages.join("").replace(/\s/g, "").length < 80)
+
+  const characters = pages.join("").replace(/\s/g, "").length;
+  if (characters < MIN_CHARACTERS) {
     throw new UnreadableFile(
       "This looks like a scan, so there is no text to read. Upload the original PDF instead.",
     );
+  }
   return pages;
+}
+
+type Pdf = Awaited<ReturnType<typeof getDocumentProxy>>;
+type Page = Awaited<ReturnType<Pdf["getPage"]>>;
+
+async function openPdf(data: Uint8Array): Promise<Pdf> {
+  try {
+    return await getDocumentProxy(new Uint8Array(data));
+  } catch (e) {
+    if (e instanceof Error && /password/i.test(e.name + e.message)) {
+      throw new UnreadableFile(
+        "This PDF is locked with a password. Save a copy without the password and upload that.",
+      );
+    }
+    throw new UnreadableFile("This file could not be opened as a PDF.");
+  }
+}
+
+async function readPieces(page: Page): Promise<Piece[]> {
+  const { items } = await page.getTextContent();
+  const pieces: Piece[] = [];
+  for (const item of items) {
+    if (!("str" in item) || !item.str.trim()) continue;
+
+    // Six numbers describe the position. The last two are x and y, the fourth is the height of the text.
+    const [, , , height, x, y] = item.transform;
+    pieces.push({
+      text: item.str,
+      x,
+      y,
+      width: item.width,
+      fontSize: Math.abs(height) || 10,
+    });
+  }
+  return pieces;
+}
+
+/** Pieces at almost the same height belong to one line. */
+function groupIntoLines(pieces: Piece[]): Piece[][] {
+  const topToBottom = pieces.toSorted((a, b) => b.y - a.y || a.x - b.x);
+  const lines: Piece[][] = [];
+  for (const piece of topToBottom) {
+    const line = lines.at(-1);
+    const isSameLine =
+      line && Math.abs(line[0]!.y - piece.y) < piece.fontSize * 0.4;
+    if (isSameLine) line.push(piece);
+    else lines.push([piece]);
+  }
+  return lines;
+}
+
+function joinLine(line: Piece[]): string {
+  let text = "";
+  let previous: Piece | undefined;
+  for (const piece of line.toSorted((a, b) => a.x - b.x)) {
+    if (previous) text += separator(previous, piece);
+    text += piece.text.trim();
+    previous = piece;
+  }
+  return text;
+}
+
+/** What belongs between two pieces: a new column, a new word, or nothing when they are parts of one word. */
+function separator(left: Piece, right: Piece): string {
+  const gap = right.x - (left.x + left.width);
+  if (gap > right.fontSize * 1.6) return " | ";
+
+  const hasOwnSpace = /\s$/.test(left.text) || /^\s/.test(right.text);
+  if (gap > right.fontSize * 0.12 || hasOwnSpace) return " ";
+  return "";
 }

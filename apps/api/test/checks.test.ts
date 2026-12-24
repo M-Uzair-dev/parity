@@ -7,15 +7,13 @@ import {
   parseDate,
   parseOrders,
 } from "../src/bills/csv";
-import { verify } from "../src/contracts/reader";
-import { hasNumber, type RuleFormValue } from "../src/contracts/rule-form";
-import { judge } from "../src/disputes/agent";
-import {
-  chargeTotals,
-  templateEmail,
-  unknownAmounts,
-  type Facts,
-} from "../src/disputes/facts";
+import { verifyRule } from "../src/contracts/verify-rule";
+import { hasNumber } from "../src/contracts/quote-checks";
+import type { RuleFormValue } from "../src/contracts/rule-form";
+import { unknownAmounts } from "../src/disputes/email-checks";
+import { chargeTotals, type Facts } from "../src/disputes/facts";
+import { judge } from "../src/disputes/judge";
+import { templateEmail } from "../src/disputes/template-email";
 
 const $ = (t: string) => parseMoney(t)!;
 
@@ -44,7 +42,7 @@ describe("what the AI reads is checked against the contract", () => {
     ...over,
   });
   const read = (over: Partial<RuleFormValue>) =>
-    verify(form(over), pages, ["storage"]);
+    verifyRule(form(over), pages, ["storage"]);
 
   test("a correct rule is ready, and a wrong page number is corrected", () =>
     expect(read({ page: 1 })).toMatchObject({

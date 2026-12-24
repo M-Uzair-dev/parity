@@ -151,10 +151,10 @@ The glass isn't a blur effect. On the landing page, a WebGL shader written for t
 
 | If you want to see | Open |
 |---|---|
-| The agent and the checks on its work | [`disputes/agent.ts`](apps/api/src/disputes/agent.ts), [`disputes/facts.ts`](apps/api/src/disputes/facts.ts) |
-| How contract prices are read and verified | [`contracts/reader.ts`](apps/api/src/contracts/reader.ts), [`contracts/rule-form.ts`](apps/api/src/contracts/rule-form.ts) |
+| The agent and the checks on its work | [`disputes/agent.ts`](apps/api/src/disputes/agent.ts), [`disputes/judge.ts`](apps/api/src/disputes/judge.ts) |
+| How contract prices are read and verified | [`contracts/reader.ts`](apps/api/src/contracts/reader.ts), [`contracts/verify-rule.ts`](apps/api/src/contracts/verify-rule.ts) |
 | The calculator | [`pricing/audit.ts`](apps/api/src/pricing/audit.ts) |
-| Crash recovery | [`worker.ts`](apps/api/src/worker.ts), [`disputes/disputes.service.ts`](apps/api/src/disputes/disputes.service.ts) |
+| Crash recovery | [`worker.ts`](apps/api/src/worker.ts), [`disputes/dispute-runner.service.ts`](apps/api/src/disputes/dispute-runner.service.ts) |
 | Tests that try to get false claims through | [`checks.test.ts`](apps/api/test/checks.test.ts) |
 
 ## Run it on your computer

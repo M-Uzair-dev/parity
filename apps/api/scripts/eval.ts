@@ -5,7 +5,8 @@
 import "reflect-metadata";
 import { parseMoney, type Terms } from "../src/pricing";
 import { readPages } from "../src/contracts/pdf";
-import { readRules, type ReadRule } from "../src/contracts/reader";
+import { readRules } from "../src/contracts/reader";
+import type { ReadRule } from "../src/contracts/verify-rule";
 import { Db } from "../src/db";
 import { DisputeAgent } from "../src/disputes/agent";
 import {

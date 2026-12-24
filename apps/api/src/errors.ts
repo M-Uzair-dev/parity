@@ -1,10 +1,10 @@
 import { Logger } from "@nestjs/common";
 
 /** The same error is written once in this time, with a count of the ones left out. */
-const QUIET = 30_000;
+const QUIET_MS = 30_000;
 /** This many errors in this time is a loop, not an outage. */
-const FLOOD = 100,
-  FLOOD_TIME = 10_000;
+const FLOOD_ERRORS = 100;
+const FLOOD_MS = 10_000;
 
 const log = new Logger("Queue");
 
@@ -17,38 +17,45 @@ export function errorGuard({
   stop = (): void => process.exit(1),
   now = Date.now,
 } = {}) {
-  let last = "",
-    written = 0,
-    hidden = 0,
-    since = 0,
-    count = 0,
-    stopped = false;
-  return (error: Error) => {
+  let stopped = false;
+  // Errors in the current ten seconds
+  let periodStart = 0;
+  let errorsInPeriod = 0;
+  // The last error that was written, and its repeats since then
+  let lastMessage = "";
+  let lastWrittenAt = 0;
+  let hiddenRepeats = 0;
+
+  return ({ message }: Error) => {
     if (stopped) return;
-    const at = now();
-    if (at - since > FLOOD_TIME) {
-      since = at;
-      count = 0;
+    const time = now();
+
+    if (time - periodStart > FLOOD_MS) {
+      periodStart = time;
+      errorsInPeriod = 0;
     }
-    if (++count > FLOOD) {
+    errorsInPeriod++;
+    if (errorsInPeriod > FLOOD_ERRORS) {
       stopped = true;
       report(
-        `Stopping: more than ${FLOOD} errors in ${FLOOD_TIME / 1000} seconds. Last one: ${error.message}`,
+        `Stopping: more than ${FLOOD_ERRORS} errors in ${FLOOD_MS / 1000} seconds. Last one: ${message}`,
       );
-      return stop();
-    }
-    if (error.message === last && at - written < QUIET) {
-      hidden++;
+      stop();
       return;
     }
-    report(
-      error.message === last && hidden
-        ? `${error.message} (${hidden} more times)`
-        : error.message,
-    );
-    last = error.message;
-    written = at;
-    hidden = 0;
+
+    const isRepeat = message === lastMessage;
+    if (isRepeat && time - lastWrittenAt < QUIET_MS) {
+      hiddenRepeats++;
+      return;
+    }
+
+    const repeats =
+      isRepeat && hiddenRepeats ? ` (${hiddenRepeats} more times)` : "";
+    report(message + repeats);
+    lastMessage = message;
+    lastWrittenAt = time;
+    hiddenRepeats = 0;
   };
 }
 

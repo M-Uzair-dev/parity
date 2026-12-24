@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Terms } from "../src/pricing";
-import { withoutRepeats, type ReadRule } from "../src/contracts/reader";
+import { withoutRepeats } from "../src/contracts/reader";
+import type { ReadRule } from "../src/contracts/verify-rule";
 
 const TIERS: Terms = {
   type: "tiered",

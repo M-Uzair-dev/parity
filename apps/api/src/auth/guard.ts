@@ -12,6 +12,7 @@ import { Db } from "../db";
 import type { Authed } from "../http";
 
 export const COOKIE = "parity_token";
+/** Marks a route that works without signing in. */
 export const Public = () => SetMetadata("public", true);
 
 /** Every route needs a signed-in user unless it is marked @Public. */
@@ -27,14 +28,12 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Authed>();
     const user = await this.userFrom(req.cookies?.[COOKIE]);
     if (user) req.user = user;
-    if (
-      !user &&
-      !this.reflector.getAllAndOverride("public", [
-        ctx.getHandler(),
-        ctx.getClass(),
-      ])
-    )
-      throw new UnauthorizedException("Please sign in");
+
+    const isPublic = this.reflector.getAllAndOverride("public", [
+      ctx.getHandler(),
+      ctx.getClass(),
+    ]);
+    if (!user && !isPublic) throw new UnauthorizedException("Please sign in");
     return true;
   }
 
@@ -44,6 +43,7 @@ export class AuthGuard implements CanActivate {
       const { sub } = await this.jwt.verifyAsync<{ sub: string }>(token);
       return await this.db.user.findUnique({ where: { id: sub } });
     } catch (e) {
+      // An old or changed token means "not signed in". Anything else is a real error.
       if (e instanceof Error && /Token|jwt|NotBefore/.test(e.name)) return null;
       throw e;
     }

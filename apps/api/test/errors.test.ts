@@ -42,7 +42,8 @@ describe("error guard", () => {
   });
   it("stops the program when errors pour in", () => {
     const t = make();
-    for (let i = 0; i < 100_000; i++) t.guard(new Error("missing package"));
+    const error = new Error("missing package");
+    for (let i = 0; i < 100_000; i++) t.guard(error);
     expect(t.stopped()).toBe(1);
     expect(t.lines.length).toBeLessThan(5);
   });

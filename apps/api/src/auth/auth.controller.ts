@@ -16,7 +16,7 @@ import { z } from "zod";
 import { Db } from "../db";
 import { env } from "../env";
 import type { User } from "../generated/prisma/client";
-import { check, CurrentUser, type Authed } from "../http";
+import { check, CurrentUser, isDuplicate, type Authed } from "../http";
 import { COOKIE, Public } from "./guard";
 import { hashPassword, passwordMatches } from "./password";
 
@@ -37,6 +37,8 @@ const SignIn = z.object({
   email,
   password: z.string().min(1, "Enter your password").max(200),
 });
+
+/** How long someone stays signed in. */
 export const SESSION_DAYS = 7;
 
 @Controller("auth")
@@ -61,18 +63,15 @@ export class AuthController {
       isGuest: false,
     };
     try {
-      return await this.start(
-        res,
-        req.user?.isGuest
-          ? await this.db.user.update({ where: { id: req.user.id }, data })
-          : await this.db.user.create({ data }),
-      );
+      const user = req.user?.isGuest
+        ? await this.db.user.update({ where: { id: req.user.id }, data })
+        : await this.db.user.create({ data });
+      return await this.startSession(res, user);
     } catch (e) {
-      if ((e as { code?: string }).code === "P2002")
-        throw new ConflictException(
-          "There is already an account with this email. Sign in instead.",
-        );
-      throw e;
+      if (!isDuplicate(e)) throw e;
+      throw new ConflictException(
+        "There is already an account with this email. Sign in instead.",
+      );
     }
   }
 
@@ -85,18 +84,21 @@ export class AuthController {
   ) {
     const { email, password } = check(SignIn, body);
     const user = await this.db.user.findUnique({ where: { email } });
-    if (!(await passwordMatches(password, user?.passwordHash)) || !user)
+    // The password is checked even without a user, so the answer time gives nothing away.
+    const matches = await passwordMatches(password, user?.passwordHash);
+    if (!user || !matches) {
       throw new UnauthorizedException("That email and password do not match");
-    return this.start(res, user);
+    }
+    return this.startSession(res, user);
   }
 
   @Public()
   @Post("guest")
   async guest(@Res({ passthrough: true }) res: Response) {
-    return this.start(
-      res,
-      await this.db.user.create({ data: { name: "Guest", isGuest: true } }),
-    );
+    const user = await this.db.user.create({
+      data: { name: "Guest", isGuest: true },
+    });
+    return this.startSession(res, user);
   }
 
   @Public()
@@ -108,10 +110,10 @@ export class AuthController {
 
   @Get("me")
   me(@CurrentUser() user: User) {
-    return shown(user);
+    return publicDetails(user);
   }
 
-  private async start(res: Response, user: User) {
+  private async startSession(res: Response, user: User) {
     const token = await this.jwt.signAsync({ sub: user.id });
     res.cookie(COOKIE, token, {
       httpOnly: true,
@@ -120,13 +122,11 @@ export class AuthController {
       path: "/",
       maxAge: SESSION_DAYS * 86_400_000,
     });
-    return shown(user);
+    return publicDetails(user);
   }
 }
 
-const shown = ({ id, name, email, isGuest }: User) => ({
-  id,
-  name,
-  email,
-  isGuest,
-});
+/** What the browser may see. The password hash stays here. */
+function publicDetails({ id, name, email, isGuest }: User) {
+  return { id, name, email, isGuest };
+}

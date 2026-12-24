@@ -4,12 +4,14 @@ import { JwtModule } from "@nestjs/jwt";
 import { AuthController, SESSION_DAYS } from "./auth/auth.controller";
 import { AuthGuard } from "./auth/guard";
 import { BillsController } from "./bills/bills.controller";
+import { BillViewsService } from "./bills/bill-views.service";
 import { BillsService } from "./bills/bills.service";
 import { ContractsController } from "./contracts/contracts.controller";
 import { ContractsService } from "./contracts/contracts.service";
 import { DashboardController } from "./dashboard.controller";
 import { Db } from "./db";
 import { DisputeAgent } from "./disputes/agent";
+import { DisputeRunner } from "./disputes/dispute-runner.service";
 import { DisputesController } from "./disputes/disputes.controller";
 import { DisputesService } from "./disputes/disputes.service";
 import { env } from "./env";
@@ -39,7 +41,9 @@ import { Worker } from "./worker";
     Worker,
     ContractsService,
     BillsService,
+    BillViewsService,
     DisputesService,
+    DisputeRunner,
     DisputeAgent,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

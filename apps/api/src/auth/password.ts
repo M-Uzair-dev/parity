@@ -1,28 +1,36 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
-const derive = promisify(scrypt) as (
+const KEY_BYTES = 64;
+const SALT_BYTES = 16;
+
+const deriveKey = promisify(scrypt) as (
   password: string,
   salt: Buffer,
   length: number,
 ) => Promise<Buffer>;
 
-export async function hashPassword(password: string) {
-  const salt = randomBytes(16);
-  return `${salt.toString("hex")}:${(await derive(password, salt, 64)).toString("hex")}`;
+/** Saved as "salt:key", both written in hex. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(SALT_BYTES);
+  const key = await deriveKey(password, salt, KEY_BYTES);
+  return `${salt.toString("hex")}:${key.toString("hex")}`;
 }
+
+/** Used when there is no such account. No password matches it. */
+const NO_ACCOUNT = `${"00".repeat(SALT_BYTES)}:${"00".repeat(KEY_BYTES)}`;
+
 /** Does the same work when there is no such account, so the answer time gives nothing away. */
 export async function passwordMatches(
   password: string,
   stored: string | null | undefined,
-) {
-  const [salt, key] = (stored ?? `${"00".repeat(16)}:${"00".repeat(64)}`).split(
-    ":",
-  ) as [string, string];
-  return (
-    timingSafeEqual(
-      await derive(password, Buffer.from(salt, "hex"), 64),
-      Buffer.from(key, "hex"),
-    ) && !!stored
+): Promise<boolean> {
+  const [salt = "", key = ""] = (stored ?? NO_ACCOUNT).split(":");
+  const typedKey = await deriveKey(
+    password,
+    Buffer.from(salt, "hex"),
+    KEY_BYTES,
   );
+  const matches = timingSafeEqual(typedKey, Buffer.from(key, "hex"));
+  return matches && Boolean(stored);
 }
