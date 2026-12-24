@@ -8,14 +8,15 @@ const save = (name: string, data: string | Uint8Array) => {
   writeFileSync(new URL(name, out), data);
   console.log(name);
 };
-const csv = (rows: (string | number)[][]) =>
-  rows.map((r) => r.join(",")).join("\n") + "\n";
+const csv = (rows: Row[]) => rows.map((row) => row.join(",")).join("\n") + "\n";
+const usd = (amount: number) => amount.toFixed(2);
+
+/** The same "random" numbers on every run, so the files never change. */
 let seed = 20931;
 const random = () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
   return seed / 2147483648;
 };
-const usd = (n: number) => n.toFixed(2);
 
 save(
   "northdock-contract.pdf",
@@ -92,97 +93,119 @@ save(
   ]),
 );
 
+type Row = (string | number)[];
 type Month = {
   invoice: string;
   month: string;
-  first: number;
+  firstOrder: number;
   orders: number;
+  /** Pallets stored, pallets received and hours worked. */
   pallets: number;
   received: number;
   hours: number;
-  storage: number;
-  returns: number;
-  fuel: number;
-  mistakes: boolean;
-  extra: (string | number)[][];
+  /** What the invoice charges, which is not always what was agreed. */
+  storagePrice: number;
+  returnPrice: number;
+  fuelRate: number;
+  hasMistakes: boolean;
+  extra: { label: string; amount: number };
 };
-function month(m: Month) {
-  const orders = Array.from({ length: m.orders }, (_, i) => ({
-    id: String(m.first + i),
-    date: `${m.month}-${String(1 + Math.floor((i / m.orders) * 28)).padStart(2, "0")}`,
-    items: 1 + Math.floor(random() * random() * 7),
-  }));
-  const lines: (string | number)[][] = [];
-  const pick = (o: (typeof orders)[number], items: number, additional = 0.4) =>
-    lines.push([
-      "PCK-STD",
-      o.id,
-      o.date,
-      items,
-      usd(2.5 + (items - 1) * additional),
-    ]);
-  orders.forEach((o, i) => {
-    if (m.mistakes && i % 9 === 4 && o.items > 1) pick(o, o.items, 0.65);
-    else if (m.mistakes && i % 23 === 11) pick(o, o.items + 2);
-    else pick(o, o.items);
-    if (m.mistakes && (i === 37 || i === 101)) pick(o, o.items);
+type Order = { id: string; date: string; items: number };
+
+/** Writes one month's invoice and the list of orders it charges for. */
+function writeMonth(m: Month) {
+  const orders = Array.from({ length: m.orders }, (_, index): Order => {
+    const day = 1 + Math.floor((index / m.orders) * 28);
+    return {
+      id: String(m.firstOrder + index),
+      date: `${m.month}-${String(day).padStart(2, "0")}`,
+      items: 1 + Math.floor(random() * random() * 7),
+    };
   });
-  const returned = orders.filter((_, i) => i % 17 === 3);
-  returned.forEach((o) =>
-    lines.push(["RTN-PROC", o.id, o.date, 1, usd(m.returns)]),
-  );
-  const last = `${m.month}-28`,
-    labels = 100 * 1.1 + (m.orders - 100) * 0.95;
-  lines.push(
-    ["STOR-PLT", "", last, m.pallets, usd(m.pallets * m.storage)],
-    ["RCV-PLT", "", `${m.month}-09`, m.received, usd(m.received * 12)],
-    ["LBR-HR", "", `${m.month}-17`, m.hours, usd(m.hours * 38)],
-    ["LBL-SHIP", "", last, m.orders, usd(labels)],
-    ["FUEL-SRC", "", last, 1, usd(labels * m.fuel)],
-    ["ACCT-MGMT", "", last, 1, usd(150)],
-    ...m.extra.map((e) => [e[0]!, "", last, e[1]!, e[2]!]),
-  );
+  const returned = orders.filter((_, index) => index % 17 === 3);
   save(
     `northdock-invoice-${m.invoice}.csv`,
     csv([
       ["Service Code", "Order ID", "Service Date", "Qty", "Amount"],
-      ...lines,
+      ...orders.flatMap((order, index) =>
+        m.hasMistakes ? wrongPickLines(order, index) : [pickLine(order)],
+      ),
+      ...returned.map(({ id, date }) => [
+        "RTN-PROC",
+        id,
+        date,
+        1,
+        usd(m.returnPrice),
+      ]),
+      ...monthlyLines(m),
     ]),
   );
   save(
     `orders-${m.month}.csv`,
     csv([
       ["Order ID", "Shipped", "Items"],
-      ...orders.map((o) => [o.id, o.date, o.items]),
+      ...orders.map(({ id, date, items }) => [id, date, items]),
     ]),
   );
-  return lines;
 }
-month({
+
+function pickLine(order: Order, items = order.items, additional = 0.4): Row {
+  const price = 2.5 + (items - 1) * additional;
+  return ["PCK-STD", order.id, order.date, items, usd(price)];
+}
+
+/** Now and then the price is old, the quantity is too high, or the order is billed twice. */
+function wrongPickLines(order: Order, index: number): Row[] {
+  let line = pickLine(order);
+  if (index % 9 === 4 && order.items > 1) {
+    line = pickLine(order, order.items, 0.65);
+  } else if (index % 23 === 11) {
+    line = pickLine(order, order.items + 2);
+  }
+  const isBilledTwice = index === 37 || index === 101;
+  return isBilledTwice ? [line, pickLine(order)] : [line];
+}
+
+function monthlyLines(m: Month): Row[] {
+  const lastDay = `${m.month}-28`;
+  const labels = 100 * 1.1 + (m.orders - 100) * 0.95;
+  return [
+    ["STOR-PLT", "", lastDay, m.pallets, usd(m.pallets * m.storagePrice)],
+    ["RCV-PLT", "", `${m.month}-09`, m.received, usd(m.received * 12)],
+    ["LBR-HR", "", `${m.month}-17`, m.hours, usd(m.hours * 38)],
+    ["LBL-SHIP", "", lastDay, m.orders, usd(labels)],
+    ["FUEL-SRC", "", lastDay, 1, usd(labels * m.fuelRate)],
+    ["ACCT-MGMT", "", lastDay, 1, usd(150)],
+    [m.extra.label, "", lastDay, 1, usd(m.extra.amount)],
+  ];
+}
+
+writeMonth({
   invoice: "20931",
   month: "2026-03",
-  first: 10410,
+  firstOrder: 10410,
   orders: 148,
   pallets: 42,
   received: 6,
   hours: 6.5,
-  storage: 18,
-  returns: 5.75,
-  fuel: 0.1,
-  mistakes: true,
-  extra: [["ACCT-REVIEW", 1, usd(45)]],
+  storagePrice: 18,
+  returnPrice: 5.75,
+  fuelRate: 0.1,
+  hasMistakes: true,
+  extra: { label: "ACCT-REVIEW", amount: 45 },
 });
-month({
+writeMonth({
   invoice: "21044",
   month: "2026-04",
-  first: 10558,
+  firstOrder: 10558,
   orders: 131,
   pallets: 40,
   received: 4,
   hours: 3,
-  storage: 16,
-  returns: 6.1,
-  fuel: 0.08,
-  mistakes: false, // what the March bill was overcharged, given back in April
-  extra: [["Credit note for invoice 20931", 1, usd(-145.16)]],
+  storagePrice: 16,
+  returnPrice: 6.1,
+  fuelRate: 0.08,
+  hasMistakes: false,
+  // what the March bill was overcharged, given back in April
+  extra: { label: "Credit note for invoice 20931", amount: -145.16 },
 });
